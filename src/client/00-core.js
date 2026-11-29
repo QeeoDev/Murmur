@@ -48,6 +48,13 @@
     reads: {},
     typing: {},
     presence: {},
+    // 好友在线状态（跨会话）：id -> 1/0，好友列表轮询与实时 presence 事件都会更新
+    friendPresence: {},
+    friendPresenceReady: false,
+    // 手机上打开会话时压入的 history 状态：返回键优先走 history.back()
+    chatPushed: false,
+    // 长按触发后标记时间，用来吞掉紧随其后的合成 click，避免误开图片/会话
+    longPressAt: 0,
     ws: null,
     wsOpen: false,
     wsFail: 0,

@@ -157,7 +157,6 @@
     $('#composer').hidden = false;
     $('#loadMoreBtn').hidden = true;
     clear($('#msgInner'));
-
     clearStickerPending();
     setComposerText(S.drafts[id] || '');
     resizeInput();
@@ -180,9 +179,33 @@
     if (cachedMsgs && cachedMsgs.msgs.length) loadMessages(id, null, true);
     else loadMessages(id);
     connectWS(id);
+    syncChatHistory(id);
     if (window.innerWidth > 760) {
       setTimeout(function () { focusComposerEnd(); }, 60);
     }
+  }
+
+  /**
+   * 手机 / 平板上打开会话时压入一条 history：这样浏览器返回键、Android 物理返回键
+   * 会先回到会话列表，而不是直接退出整个站点。
+   */
+  function syncChatHistory(id) {
+    if (window.innerWidth > 760 || isStandaloneWindow()) return;
+    if (currentPath() !== '/') return;
+    if (queryParam('conv') === id) return;
+    try {
+      history.pushState({ mmChat: id }, '', '/?conv=' + encodeURIComponent(id));
+      S.chatPushed = true;
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /** 只收起聊天区，不碰历史记录（popstate / 返回键已处理过） */
+  function closeChatView() {
+    document.body.classList.remove('chat-open');
+    closeWS();
+    closeMenu();
+    setReply(null);
+    if (window.innerWidth <= 760) renderConvs();
   }
 
   function closeConv() {
@@ -195,8 +218,17 @@
       go(back, true);
       return;
     }
-    document.body.classList.remove('chat-open');
-    if (window.innerWidth <= 760) renderConvs();
+    // 手机上是自己压入的 history 状态：走 back 让 URL 和界面一起退回去
+    if (S.chatPushed) {
+      S.chatPushed = false;
+      history.back();
+      return;
+    }
+    closeChatView();
+    // 深链（?conv=xxx）进入的会话：返回列表时顺手把地址清干净
+    if (queryParam('conv') && currentPath() === '/') {
+      history.replaceState({}, '', '/');
+    }
   }
 
   function loadConversation(id) {
@@ -291,7 +323,8 @@
       sub = (c.memberCount || (S.detail ? S.detail.memberCount : 0)) + ' 人';
       if (typingUsers.length) sub = '有人正在输入…';
     } else {
-      var online = S.presence[c.peer ? c.peer.id : ''] === 1 ||
+      var peerId = c.peer ? c.peer.id : '';
+      var online = S.presence[peerId] === 1 || S.friendPresence[peerId] === 1 ||
         (c.peer && Math.floor(Date.now() / 1000) - (c.peer.lastSeenAt || 0) < 120);
       sub = online ? '在线' : (c.peer ? fmtLastSeen(c.peer.lastSeenAt) : '');
       if (typingUsers.length) sub = '正在输入…';
@@ -302,6 +335,7 @@
     }
     var subNode = $('#chatSub');
     clear(subNode);
+    subNode.className = 'chat-sub' + (sub === '在线' ? ' is-online' : '');
     subNode.appendChild(ce('span', typingUsers.length ? 'typing' : '', sub));
   }
 
@@ -334,16 +368,30 @@
 
     if (c.kind === 'dm') {
       var peer = c.peer || { displayName: c.title, username: '', avatarHue: 210, bio: '', lastSeenAt: 0 };
+      var peerOnline = S.friendPresence[peer.id] === 1 || S.presence[peer.id] === 1 ||
+        Math.floor(Date.now() / 1000) - (peer.lastSeenAt || 0) < 120;
       var profile = ce('div', 'profile');
-      profile.appendChild(avatarEl(peer.displayName, peer.avatarHue, 56, 'lg', peer.avatar || ''));
+      profile.appendChild(presenceAvatar({
+        displayName: peer.displayName,
+        avatarHue: peer.avatarHue,
+        avatar: peer.avatar || '',
+        online: peerOnline
+      }, 56, 'lg'));
       profile.appendChild(ce('div', 'profile-name', peer.displayName));
       profile.appendChild(ce('div', 'profile-id',
         '@' + (peer.username || 'unknown') + (peer.number ? ' · ID ' + peer.number : '')));
       if (peer.bio) profile.appendChild(ce('div', 'profile-bio', peer.bio));
       body.appendChild(profile);
-      body.appendChild(ce('div', 'profile-bio muted', fmtLastSeen(peer.lastSeenAt)));
+      body.appendChild(ce('div', 'profile-bio muted' + (peerOnline ? ' is-online' : ''),
+        peerOnline ? '在线' : fmtLastSeen(peer.lastSeenAt)));
       var peerStatus = statusLabel(peer);
       if (peerStatus) body.appendChild(ce('div', 'profile-status-pill', peerStatus));
+      var pokeRow = ce('div', 'profile-actions');
+      var pokeBtn = ce('button', 'btn btn-sm btn-primary', '拍一拍');
+      pokeBtn.type = 'button';
+      pokeBtn.addEventListener('click', function () { pokeUser(peer.id, peer.displayName, c.id); });
+      pokeRow.appendChild(pokeBtn);
+      body.appendChild(pokeRow);
     } else {
       var head = ce('div', 'profile group-profile');
       var canManageGroup = c.role === 'owner' || c.role === 'admin';
@@ -408,7 +456,13 @@
       var grid = ce('div', 'member-grid');
       (c.members || []).forEach(function (m) {
         var cell = ce('div', 'member-cell');
-        cell.appendChild(userAvatar(m, 40));
+        cell.appendChild(presenceAvatar({
+          displayName: m.displayName,
+          avatarHue: m.avatarHue,
+          avatar: m.avatar || '',
+          online: S.friendPresence[m.id] === 1 ||
+            Math.floor(Date.now() / 1000) - (m.lastSeenAt || 0) < 120
+        }, 40));
         cell.appendChild(ce('div', 'member-cell-name', m.displayName));
         if (m.role === 'owner') cell.appendChild(ce('div', 'member-cell-role', '群主'));
         else if (m.role === 'admin') cell.appendChild(ce('div', 'member-cell-role', '管理员'));
@@ -709,6 +763,9 @@
       copyText(c.kind === 'group' ? (c.number || c.id) : ((c.peer && c.peer.number) || c.id));
       toast('已复制');
     });
+    if (c.kind === 'dm' && c.peer) {
+      item('拍一拍', function () { pokeUser(c.peer.id, c.peer.displayName, c.id); });
+    }
     if (c.unread > 0) {
       item('标记为已读', function () { markConvRead(c); });
     } else {

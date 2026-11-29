@@ -28,6 +28,18 @@
     reactionRow.appendChild(moreEmoji);
     menu.appendChild(reactionRow);
 
+    // 撤回放在最上面：手机上菜单可能很长，常用操作不该被挤到需要滚动才能点到
+    if (canRevoke(m)) {
+      menu.appendChild(menuButton('i-undo', '撤回消息', function () {
+        closeMenu();
+        uiConfirm({ message: '撤回后消息会从所有人的聊天里消失，确定吗？', okText: '撤回' })
+          .then(function (ok) {
+            if (ok) revokeMessage(m.id);
+          });
+      }));
+      menu.appendChild(ce('div', 'menu-sep'));
+    }
+
     // 文件和视频：菜单里也能直接打开预览
     if (!m.revokedAt && m.media && (m.kind === 'file' || m.kind === 'video')) {
       menu.appendChild(menuButton('i-file', m.kind === 'video' ? '播放视频' : '打开文件', function () {
@@ -66,6 +78,30 @@
       closeMenu();
     }));
 
+    // 拍一拍：私聊拍对方；群聊拍这条消息的发送者（自己的消息不显示）
+    if (!m.revokedAt && m.kind !== 'system') {
+      var pokeTarget = null;
+      if (S.conv && S.conv.kind === 'dm' && S.conv.peer) {
+        pokeTarget = {
+          id: S.conv.peer.id,
+          name: S.conv.peer.displayName,
+          label: '拍一拍 ' + (S.conv.peer.displayName || 'TA')
+        };
+      } else if (m.senderId && m.senderId !== S.me.id) {
+        pokeTarget = {
+          id: m.senderId,
+          name: m.sender ? m.sender.displayName : '',
+          label: '拍一拍 ' + ((m.sender && m.sender.displayName) || 'TA')
+        };
+      }
+      if (pokeTarget) {
+        menu.appendChild(menuButton('i-poke', pokeTarget.label, function () {
+          closeMenu();
+          pokeUser(pokeTarget.id, pokeTarget.name);
+        }));
+      }
+    }
+
     // 只有图片消息才有「加为表情包」（表情本身就不用再加了）
     if (!m.revokedAt && m.id && m.kind !== 'sticker' && messageImageIds(m).length) {
       menu.appendChild(menuButton('i-emoji', '添加为表情包', function () {
@@ -91,16 +127,6 @@
       }));
     }
 
-    if (canRevoke(m)) {
-      menu.appendChild(menuButton('i-trash', '撤回消息', function () {
-        closeMenu();
-        uiConfirm({ message: '撤回后消息会从所有人的聊天里消失，确定吗？', okText: '撤回' })
-          .then(function (ok) {
-            if (ok) revokeMessage(m.id);
-          });
-      }));
-    }
-
     var root = $('#menuRoot');
     root.appendChild(menu);
     S.menu = menu;
@@ -110,8 +136,9 @@
     var left;
     var top;
     if (typeof px === 'number' && typeof py === 'number') {
-      left = px;
-      top = py;
+      // 长按弹出的位置稍微避开手指，避免松手时又被当成点到了菜单项
+      left = px - 10;
+      top = py + 14;
     } else {
       var rect = anchor.getBoundingClientRect();
       left = rect.left - w + 20;
@@ -675,6 +702,73 @@
 
   function revokeMessage(id) {
     api('/api/messages/' + id + '/revoke', { method: 'POST' })
+      .then(function () {
+        // 不依赖 WS 回显：断线 / 弱网时自己的界面也要立刻变成「已撤回」
+        applyRevoke(id);
+      })
       .catch(function (e) { toast(e.message, true); });
+  }
+
+  /* ------------------------------- 拍一拍 -------------------------------- */
+
+  /**
+   * 拍一拍：不依赖右键 / 长按菜单，头像双击、好友菜单、私聊资料卡都能直接触发。
+   * convId 省略时拍当前打开的会话。
+   */
+  function pokeUser(userId, name, convId) {
+    var target = convId || S.activeId;
+    if (!target) return;
+    var inPlace = S.activeId === target;
+    api('/api/conversations/' + target + '/poke', {
+      method: 'POST',
+      body: { userId: userId || '' }
+    }).then(function (d) {
+      var msg = d.message;
+      if (msg) {
+        if (inPlace && !S.msgIds[msg.id]) receiveMessage(msg);
+        updateConvFromMessage(msg);
+      }
+      toast('已拍了拍' + (name ? ' ' + name : ''));
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /** 被拍时轻轻晃一下聊天区，给一个不打断输入的反馈 */
+  function pokeShake() {
+    var pane = $('#chatPane');
+    if (!pane) return;
+    pane.classList.remove('poke-shake');
+    void pane.offsetWidth;
+    pane.classList.add('poke-shake');
+    setTimeout(function () { pane.classList.remove('poke-shake'); }, 720);
+  }
+
+  /** 这条系统消息是不是「拍我」：由服务端拼好的 A 拍了拍 B 文案判断 */
+  function isPokeToMe(m) {
+    if (!m || m.kind !== 'system' || !S.me) return false;
+    if (m.senderId === S.me.id) return false;
+    var name = String(S.me.displayName || '');
+    if (!name) return false;
+    // 服务端文案固定以目标昵称结尾；用结尾匹配避免 bob 误命中 bobby
+    var tail = '拍了拍 ' + name;
+    var body = String(m.body || '');
+    return body.length >= tail.length && body.slice(body.length - tail.length) === tail;
+  }
+
+  /** 收到拍一拍：前台晃一下 + toast，后台用系统通知 */
+  function handlePokeNotice(m) {
+    if (!isPokeToMe(m)) return;
+    var who = (m.sender && m.sender.displayName) || '有人';
+    if (document.hidden) {
+      if (notifyEnabled()) {
+        showSystemNotification('拍一拍', {
+          body: who + ' 拍了拍你',
+          tag: 'mm-poke',
+          data: { conv: m.conversationId, url: '/?conv=' + encodeURIComponent(m.conversationId) }
+        });
+      }
+      return;
+    }
+    pokeShake();
+    toast(who + ' 拍了拍你');
   }
 

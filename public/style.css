@@ -3465,3 +3465,101 @@ html[data-theme="dark"] {
   .status-grid { grid-template-columns: repeat(2, 1fr); }
   .status-emoji-grid { grid-template-columns: repeat(7, 1fr); }
 }
+
+/* ===== 21-touch.css ===== */
+/* --------------------------- 触屏 / 平板补充样式 --------------------------- */
+/* 手机与平板没有鼠标右键，这一片负责把桌面右键菜单的入口补出来，并收口误触 */
+
+/* 每行消息外侧的「更多」按钮：桌面悬停出现，触屏常驻但保持低对比 */
+.msg-more {
+  flex: none; align-self: flex-end; width: 26px; height: 26px;
+  margin: 0 2px 2px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.14s, background 0.14s, color 0.14s;
+}
+.msg-more .ic { width: 16px; height: 16px; }
+.msg:hover .msg-more { opacity: 0.55; }
+.msg-more:hover { opacity: 1; background: var(--hover); color: var(--text); }
+.msg-more:active { background: var(--hover); color: var(--text); }
+
+/* 在线绿点：好友列表 / 会话列表 / 资料卡 */
+.av-wrap { position: relative; display: inline-flex; flex: none; align-items: center; }
+.av-wrap .av { display: flex; }
+.presence-dot {
+  position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--ok);
+  box-shadow: 0 0 0 2px var(--bg-list);
+}
+.profile .av-wrap .presence-dot { box-shadow: 0 0 0 2px var(--panel); }
+.user-card .av-wrap .presence-dot { box-shadow: 0 0 0 2px var(--panel); }
+.profile-bio.is-online { color: var(--ok); font-weight: 600; }
+.user-card-status.is-online { color: var(--ok); font-weight: 600; }
+.chat-sub.is-online span { color: var(--ok); }
+.profile-actions { display: flex; gap: 8px; margin-top: 10px; }
+.profile-actions .btn { flex: 1; }
+
+/* 资料卡动作按钮：手机上允许换行，避免四五个按钮挤成一条 */
+.user-card-actions { flex-wrap: wrap; }
+.user-card-actions .btn { flex: 1 1 96px; }
+
+/* 拍一拍：被拍时聊天区轻晃一下 */
+@keyframes mmPokeShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.chat-pane.poke-shake { animation: mmPokeShake 0.55s ease-in-out; }
+
+/* 菜单在小屏上可能超出高度：允许内部滚动，避免最下面的「撤回」被挤出屏幕 */
+.msg-menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 触屏：去掉双击缩放与长按选词带来的抖动，长按只留应用内菜单 */
+@media (pointer: coarse) {
+  .msg, .msg .bubble, .msg .av, .conv, .result, .discover-row,
+  .mbx-row, .arc-item, .member-cell {
+    touch-action: manipulation;
+  }
+  .msg-more { opacity: 0.5; }
+  .msg-menu button { height: 38px; }
+  .msg-menu .reaction-row button { width: 34px; height: 34px; }
+  /* 触屏没有 hover：这些按钮必须一直可见，否则完全点不到 */
+  .msg-more { display: inline-flex; }
+}
+
+/* 平板竖屏（761–960）：列表收窄一点，把空间留给聊天区 */
+@media (min-width: 761px) and (max-width: 960px) {
+  :root { --list-w: 240px; }
+  .msg-main { max-width: 82%; }
+  .msg-img { max-width: 280px; }
+}
+
+/* 平板横屏 / 小笔记本：会话信息面板比手机宽一些，避免文字挤成很多行 */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .aside { width: 320px; }
+}
+
+/* 手机横屏：把高度还给消息区，减少顶部/底部占用 */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  .chat-head { height: 48px; }
+  .composer { padding: 4px 10px calc(4px + env(safe-area-inset-bottom)); }
+  .composer-input { max-height: 76px; }
+  /* 横屏高度不够时导轨可以滚动，底部设置/主题不会被裁掉 */
+  .rail { overflow-y: auto; overscroll-behavior: contain; }
+  .rail-tabs { margin-top: 8px; }
+}
+
+/* 刘海屏 / 全面屏：避免内容被状态栏与 Home 指示条压住 */
+.app { padding-top: env(safe-area-inset-top, 0px); }
+@media (max-width: 760px) {
+  .mask { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .mbx-read { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

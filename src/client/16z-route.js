@@ -147,6 +147,12 @@
       if (S.tab !== 'chats') setTab('chats');
       var conv = queryParam('conv');
       if (conv && conv !== S.activeId) openConv(conv);
+      else if (!conv && window.innerWidth <= 760 &&
+        document.body.classList.contains('chat-open')) {
+        // 手机返回键回到列表：地址已经不带 conv，收起聊天区并断开该会话的 WS
+        S.chatPushed = false;
+        closeChatView();
+      }
       return;
     }
 

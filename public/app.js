@@ -49,6 +49,13 @@
     reads: {},
     typing: {},
     presence: {},
+    // 好友在线状态（跨会话）：id -> 1/0，好友列表轮询与实时 presence 事件都会更新
+    friendPresence: {},
+    friendPresenceReady: false,
+    // 手机上打开会话时压入的 history 状态：返回键优先走 history.back()
+    chatPushed: false,
+    // 长按触发后标记时间，用来吞掉紧随其后的合成 click，避免误开图片/会话
+    longPressAt: 0,
     ws: null,
     wsOpen: false,
     wsFail: 0,
@@ -115,6 +122,17 @@
     try { return new URLSearchParams(location.search).get('standalone') === '1'; } catch (e) { return false; }
   }
 
+  /** 纯触屏设备：没有鼠标/触控板。用于「Enter 换行而不是发送」等移动端习惯 */
+  function isTouchOnly() {
+    try {
+      return !!(window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches &&
+        !window.matchMedia('(any-pointer: fine)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
   /**
    * 触屏长按：按住不动够久就回调（带上按下时的坐标），
    * 中途移动超过 8px 或提前松手则取消；长按已经触发时吞掉随后的点击，
@@ -140,6 +158,8 @@
         timer = 0;
         if (!start) return;
         fired = true;
+        // 标记长按时间：紧随其后的合成 click 会被统一拦截（见 bindEvents）
+        S.longPressAt = Date.now();
         handler(pt, e.target);
       }, delay || 520);
     }, { passive: true });
@@ -243,6 +263,14 @@
     return avatarEl(u.displayName || u.username || '?', u.avatarHue, size, extra, u.avatar || '');
   }
 
+  /** 带在线绿点的头像：好友列表 / 会话列表共用 */
+  function presenceAvatar(u, size, extra) {
+    var wrap = ce('span', 'av-wrap');
+    wrap.appendChild(userAvatar(u, size, extra));
+    if (u && u.online) wrap.appendChild(ce('i', 'presence-dot'));
+    return wrap;
+  }
+
   function openCropModal(file, onDone, uploadUrl) {
     var objectUrl = URL.createObjectURL(file);
     var view = ce('div', 'crop-view');
@@ -266,9 +294,13 @@
     body.appendChild(zoomRow);
 
     var state = { nw: 0, nh: 0, base: 1, zoom: 1, width: 0, height: 0, left: 0, top: 0 };
-    var VIEW = 300;
+    // 裁剪框在窄屏会缩到 240px：尺寸必须按实际显示大小算，否则手机上裁剪位置会错
+    function viewSize() {
+      return view.clientWidth || 300;
+    }
 
     function apply() {
+      var VIEW = viewSize();
       var scale = state.base * state.zoom;
       state.width = state.nw * scale;
       state.height = state.nh * scale;
@@ -285,6 +317,7 @@
     }
 
     img.addEventListener('load', function () {
+      var VIEW = viewSize();
       state.nw = img.naturalWidth || 1;
       state.nh = img.naturalHeight || 1;
       state.base = Math.max(VIEW / state.nw, VIEW / state.nh);
@@ -322,6 +355,7 @@
 
     zoom.addEventListener('input', function () {
       if (!state.nw) return;
+      var VIEW = viewSize();
       var next = parseFloat(zoom.value) || 1;
       var oldScale = state.base * state.zoom;
       var cx = (VIEW / 2 - state.left) / oldScale;
@@ -345,6 +379,7 @@
           primary: true,
           onClick: function (btn) {
             if (!state.nw) return;
+            var VIEW = viewSize();
             var scale = state.base * state.zoom;
             var sx = -state.left / scale;
             var sy = -state.top / scale;
@@ -3284,6 +3319,9 @@ var qrcode = function() {
     S.msgCache = {};
     S.detailCache = {};
     S.cacheOrder = [];
+    S.friendPresence = {};
+    S.friendPresenceReady = false;
+    S.chatPushed = false;
     S.discover = { list: [], groups: [], q: '', loading: false, seen: [] };
     S.tab = 'chats';
     stopRealtime();
@@ -3505,13 +3543,25 @@ var qrcode = function() {
     var row = ce('div', 'conv' + (viewingConv(c.id) ? ' is-on' : '') + (c.archived ? ' is-archived' : ''));
     var isGroup = c.kind === 'group';
     var name = c.title || '未命名会话';
-    row.appendChild(avatarEl(
-      name,
-      isGroup ? hueFor(c.id) : (c.peer ? c.peer.avatarHue : 210),
-      38,
-      '',
-      isGroup ? (c.avatar || '') : (c.peer ? (c.peer.avatar || '') : '')
-    ));
+    var peerOnline = !!(c.kind === 'dm' && c.peer &&
+      (S.friendPresence[c.peer.id] === 1 ||
+        Math.floor(Date.now() / 1000) - (c.peer.lastSeenAt || 0) < 120));
+    if (isGroup) {
+      row.appendChild(avatarEl(
+        name,
+        hueFor(c.id),
+        38,
+        '',
+        c.avatar || ''
+      ));
+    } else {
+      row.appendChild(presenceAvatar({
+        displayName: name,
+        avatarHue: c.peer ? c.peer.avatarHue : 210,
+        avatar: c.peer ? (c.peer.avatar || '') : '',
+        online: peerOnline
+      }, 38));
+    }
 
     var main = ce('div', 'conv-main');
     var line = ce('div', 'conv-line');
@@ -3580,6 +3630,8 @@ var qrcode = function() {
   function renderConvs() {
     if (S.tab !== 'chats') return;
     var body = $('#listBody');
+    // 列表每 8 秒会随轮询重绘：保留滚动位置，否则正在翻列表会被弹回顶部
+    var keepTop = body.scrollTop;
     clear(body);
     $('#listTitle').textContent = '消息';
     $('#newBtn').hidden = false;
@@ -3623,6 +3675,7 @@ var qrcode = function() {
       body.appendChild(row);
       if (open) archived.forEach(function (c) { body.appendChild(convItem(c)); });
     }
+    body.scrollTop = keepTop;
   }
 
   function renderRailDot() {
@@ -3644,7 +3697,16 @@ var qrcode = function() {
       api('/api/friends'),
       api('/api/friends/requests'),
     ]).then(function (res) {
-      S.friends = res[0].friends || [];
+      var prev = {};
+      S.friends.forEach(function (f) { prev[f.id] = f.online; });
+      var friends = res[0].friends || [];
+      var newcomers = [];
+      friends.forEach(function (f) {
+        if (S.friendPresenceReady && prev[f.id] === false && f.online) newcomers.push(f);
+        S.friendPresence[f.id] = f.online ? 1 : 0;
+      });
+      S.friends = friends;
+      S.friendPresenceReady = true;
       var incoming = res[1].incoming || [];
       var known = S.knownRequestIds;
       // 第一次加载只记录，不做通知，避免刚登录就弹一堆
@@ -3658,11 +3720,39 @@ var qrcode = function() {
         incoming: incoming,
         outgoing: res[1].outgoing || [],
       };
+      // 好友上线提示：聚合一次，避免多个人同时上线时连续弹好几条
+      if (newcomers.length === 1) notifyFriendOnline(newcomers[0]);
+      else if (newcomers.length > 1) toast(newcomers.length + ' 位好友上线了');
       renderContactsDot();
       if (S.tab === 'contacts') renderContacts();
+      else if (S.tab === 'chats') renderConvs();
     }).catch(function (e) {
       if (e.status !== 401) toast(e.message, true);
     });
+  }
+
+  function friendById(id) {
+    for (var i = 0; i < (S.friends || []).length; i++) {
+      if (S.friends[i].id === id) return S.friends[i];
+    }
+    return null;
+  }
+
+  /** 好友上线提示：页面在前台弹 toast，切到后台时改发系统通知 */
+  function notifyFriendOnline(u) {
+    if (!u) return;
+    var name = u.displayName || u.username || '好友';
+    if (document.hidden) {
+      if (notifyEnabled()) {
+        showSystemNotification('好友上线', {
+          body: name + ' 上线了',
+          tag: 'mm-online-' + (u.id || ''),
+          data: { url: '/' }
+        });
+      }
+      return;
+    }
+    toast(name + ' 上线了');
   }
 
   // 联系人红点：有未处理的好友申请就亮着
@@ -3699,6 +3789,7 @@ var qrcode = function() {
 
   function renderContacts() {
     var body = $('#listBody');
+    var keepTop = body.scrollTop;
     clear(body);
     $('#listTitle').textContent = '联系人';
     $('#newBtn').hidden = false;
@@ -3735,17 +3826,21 @@ var qrcode = function() {
       body.appendChild(ce('div', 'list-section', '好友'));
       S.friends.forEach(function (u) {
         var row = ce('button', 'result');
-        row.appendChild(userAvatar(u, 32));
+        row.appendChild(presenceAvatar(u, 32));
         var main = ce('div', 'result-main');
         main.appendChild(ce('div', 'result-name', u.displayName));
         main.appendChild(ce('div', 'result-sub',
-          '@' + u.username + (u.number ? ' · ID ' + u.number : '') + (u.bio ? ' · ' + u.bio : '')));
+          '@' + u.username + (u.number ? ' · ID ' + u.number : '') + (u.bio ? ' · ' + u.bio : '') +
+          (u.online ? ' · 在线' : '')));
         row.appendChild(main);
         row.appendChild(ce('span', 'tag tag-brand', '发消息'));
         row.addEventListener('click', function () { startDM(u.id); });
         row.addEventListener('contextmenu', function (e) {
           e.preventDefault();
           openFriendMenu(u, e.clientX, e.clientY);
+        });        bindLongPress(row, function (pt) {
+          S.longPressAt = Date.now();
+          openFriendMenu(u, pt.x, pt.y);
         });
         body.appendChild(row);
       });
@@ -3774,10 +3869,12 @@ var qrcode = function() {
     body.appendChild(ce('div', 'list-section', '找人'));
     if (!S.listQuery.trim()) {
       body.appendChild(emptyList('搜索用户名、昵称或 ID', '找到人后可以发送好友申请'));
+      body.scrollTop = keepTop;
       return;
     }
     if (!S.userResults.length) {
       body.appendChild(emptyList('没有找到匹配的用户', '确认一下用户名或数字 ID 是否正确'));
+      body.scrollTop = keepTop;
       return;
     }
     S.userResults.forEach(function (u) {
@@ -3801,6 +3898,7 @@ var qrcode = function() {
       });
       body.appendChild(row);
     });
+    body.scrollTop = keepTop;
   }
 
   function openFriendMenu(u, x, y) {
@@ -3812,6 +3910,9 @@ var qrcode = function() {
       menu.appendChild(btn);
     }
     item('发消息', function () { startDM(u.id); });
+    item('拍一拍', function () {
+      startDM(u.id).then(function (c) { if (c) pokeUser(u.id, u.displayName, c.id); });
+    });
     item('查看资料', function () { openUserProfile(u.id); });
     item('删除好友', function () { friendAction(u.id, 'delete'); }, true);
     item('拉黑', function () {
@@ -3840,7 +3941,7 @@ var qrcode = function() {
   }
 
   function startDM(userId) {
-    api('/api/conversations', { method: 'POST', body: { kind: 'dm', userId: userId } })
+    return api('/api/conversations', { method: 'POST', body: { kind: 'dm', userId: userId } })
       .then(function (d) {
         var c = d.conversation;
         if (!findConv(c.id)) S.convs.push(c);
@@ -3853,6 +3954,7 @@ var qrcode = function() {
         if (currentPath() !== '/') go('/');
         else setTab('chats');
         openConv(c.id);
+        return c;
       })
       .catch(function (e) { toast(e.message, true); });
   }
@@ -4259,7 +4361,6 @@ var qrcode = function() {
     $('#composer').hidden = false;
     $('#loadMoreBtn').hidden = true;
     clear($('#msgInner'));
-
     clearStickerPending();
     setComposerText(S.drafts[id] || '');
     resizeInput();
@@ -4282,9 +4383,33 @@ var qrcode = function() {
     if (cachedMsgs && cachedMsgs.msgs.length) loadMessages(id, null, true);
     else loadMessages(id);
     connectWS(id);
+    syncChatHistory(id);
     if (window.innerWidth > 760) {
       setTimeout(function () { focusComposerEnd(); }, 60);
     }
+  }
+
+  /**
+   * 手机 / 平板上打开会话时压入一条 history：这样浏览器返回键、Android 物理返回键
+   * 会先回到会话列表，而不是直接退出整个站点。
+   */
+  function syncChatHistory(id) {
+    if (window.innerWidth > 760 || isStandaloneWindow()) return;
+    if (currentPath() !== '/') return;
+    if (queryParam('conv') === id) return;
+    try {
+      history.pushState({ mmChat: id }, '', '/?conv=' + encodeURIComponent(id));
+      S.chatPushed = true;
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /** 只收起聊天区，不碰历史记录（popstate / 返回键已处理过） */
+  function closeChatView() {
+    document.body.classList.remove('chat-open');
+    closeWS();
+    closeMenu();
+    setReply(null);
+    if (window.innerWidth <= 760) renderConvs();
   }
 
   function closeConv() {
@@ -4297,8 +4422,17 @@ var qrcode = function() {
       go(back, true);
       return;
     }
-    document.body.classList.remove('chat-open');
-    if (window.innerWidth <= 760) renderConvs();
+    // 手机上是自己压入的 history 状态：走 back 让 URL 和界面一起退回去
+    if (S.chatPushed) {
+      S.chatPushed = false;
+      history.back();
+      return;
+    }
+    closeChatView();
+    // 深链（?conv=xxx）进入的会话：返回列表时顺手把地址清干净
+    if (queryParam('conv') && currentPath() === '/') {
+      history.replaceState({}, '', '/');
+    }
   }
 
   function loadConversation(id) {
@@ -4393,7 +4527,8 @@ var qrcode = function() {
       sub = (c.memberCount || (S.detail ? S.detail.memberCount : 0)) + ' 人';
       if (typingUsers.length) sub = '有人正在输入…';
     } else {
-      var online = S.presence[c.peer ? c.peer.id : ''] === 1 ||
+      var peerId = c.peer ? c.peer.id : '';
+      var online = S.presence[peerId] === 1 || S.friendPresence[peerId] === 1 ||
         (c.peer && Math.floor(Date.now() / 1000) - (c.peer.lastSeenAt || 0) < 120);
       sub = online ? '在线' : (c.peer ? fmtLastSeen(c.peer.lastSeenAt) : '');
       if (typingUsers.length) sub = '正在输入…';
@@ -4404,6 +4539,7 @@ var qrcode = function() {
     }
     var subNode = $('#chatSub');
     clear(subNode);
+    subNode.className = 'chat-sub' + (sub === '在线' ? ' is-online' : '');
     subNode.appendChild(ce('span', typingUsers.length ? 'typing' : '', sub));
   }
 
@@ -4436,16 +4572,30 @@ var qrcode = function() {
 
     if (c.kind === 'dm') {
       var peer = c.peer || { displayName: c.title, username: '', avatarHue: 210, bio: '', lastSeenAt: 0 };
+      var peerOnline = S.friendPresence[peer.id] === 1 || S.presence[peer.id] === 1 ||
+        Math.floor(Date.now() / 1000) - (peer.lastSeenAt || 0) < 120;
       var profile = ce('div', 'profile');
-      profile.appendChild(avatarEl(peer.displayName, peer.avatarHue, 56, 'lg', peer.avatar || ''));
+      profile.appendChild(presenceAvatar({
+        displayName: peer.displayName,
+        avatarHue: peer.avatarHue,
+        avatar: peer.avatar || '',
+        online: peerOnline
+      }, 56, 'lg'));
       profile.appendChild(ce('div', 'profile-name', peer.displayName));
       profile.appendChild(ce('div', 'profile-id',
         '@' + (peer.username || 'unknown') + (peer.number ? ' · ID ' + peer.number : '')));
       if (peer.bio) profile.appendChild(ce('div', 'profile-bio', peer.bio));
       body.appendChild(profile);
-      body.appendChild(ce('div', 'profile-bio muted', fmtLastSeen(peer.lastSeenAt)));
+      body.appendChild(ce('div', 'profile-bio muted' + (peerOnline ? ' is-online' : ''),
+        peerOnline ? '在线' : fmtLastSeen(peer.lastSeenAt)));
       var peerStatus = statusLabel(peer);
       if (peerStatus) body.appendChild(ce('div', 'profile-status-pill', peerStatus));
+      var pokeRow = ce('div', 'profile-actions');
+      var pokeBtn = ce('button', 'btn btn-sm btn-primary', '拍一拍');
+      pokeBtn.type = 'button';
+      pokeBtn.addEventListener('click', function () { pokeUser(peer.id, peer.displayName, c.id); });
+      pokeRow.appendChild(pokeBtn);
+      body.appendChild(pokeRow);
     } else {
       var head = ce('div', 'profile group-profile');
       var canManageGroup = c.role === 'owner' || c.role === 'admin';
@@ -4510,7 +4660,13 @@ var qrcode = function() {
       var grid = ce('div', 'member-grid');
       (c.members || []).forEach(function (m) {
         var cell = ce('div', 'member-cell');
-        cell.appendChild(userAvatar(m, 40));
+        cell.appendChild(presenceAvatar({
+          displayName: m.displayName,
+          avatarHue: m.avatarHue,
+          avatar: m.avatar || '',
+          online: S.friendPresence[m.id] === 1 ||
+            Math.floor(Date.now() / 1000) - (m.lastSeenAt || 0) < 120
+        }, 40));
         cell.appendChild(ce('div', 'member-cell-name', m.displayName));
         if (m.role === 'owner') cell.appendChild(ce('div', 'member-cell-role', '群主'));
         else if (m.role === 'admin') cell.appendChild(ce('div', 'member-cell-role', '管理员'));
@@ -4811,6 +4967,9 @@ var qrcode = function() {
       copyText(c.kind === 'group' ? (c.number || c.id) : ((c.peer && c.peer.number) || c.id));
       toast('已复制');
     });
+    if (c.kind === 'dm' && c.peer) {
+      item('拍一拍', function () { pokeUser(c.peer.id, c.peer.displayName, c.id); });
+    }
     if (c.unread > 0) {
       item('标记为已读', function () { markConvRead(c); });
     } else {
@@ -5519,6 +5678,20 @@ var qrcode = function() {
       line.appendChild(bubble);
     }
     if (!mine) line.appendChild(state);
+    // 触屏上右键不可用：额外给一枚「更多」按钮，长按之外也能直接打开消息菜单
+    if (m.id) {
+      var moreBtn = ce('button', 'msg-more');
+      moreBtn.type = 'button';
+      moreBtn.title = '消息操作';
+      moreBtn.setAttribute('aria-label', '消息操作');
+      moreBtn.appendChild(icon('i-more'));
+      moreBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openMenu(m, moreBtn);
+      });
+      line.appendChild(moreBtn);
+    }
     main.appendChild(line);
     main.appendChild(reactionsEl(m));
     row.appendChild(main);
@@ -5647,7 +5820,8 @@ var qrcode = function() {
       delete S.typing[m.senderId];
       renderHeader();
       markRead(S.lastSeq);
-      notifyMessage(m);
+      // 拍我的系统消息已经由 handlePokeNotice 发过专门通知，不再走普通新消息通知
+      if (!isPokeToMe(m)) notifyMessage(m);
     }
     renderReadState();
     saveActiveCache();
@@ -7298,9 +7472,13 @@ var qrcode = function() {
     if (!d || !d.t) return;
     if (d.t === 'msg') {
       if (S.hidden[d.m.id]) return;
+      // 拍一拍是系统消息：即使不在当前会话，也要给被拍的人一个提示
+      var pokeForMe = isPokeToMe(d.m);
+      if (pokeForMe) handlePokeNotice(d.m);
       if (viewingConv(d.m.conversationId)) {
         receiveMessage(d.m);
-      } else {
+      } else if (!pokeForMe) {
+        // 拍我别再走普通新消息通知，避免同一次拍一拍卖弹两条
         notifyMessage(d.m);
       }
       updateConvFromMessage(d.m);
@@ -7315,8 +7493,17 @@ var qrcode = function() {
       S.reads[d.u] = d.seq;
       renderReadState();
     } else if (d.t === 'presence') {
-      S.presence[d.u] = d.on;
+      // 会话级 presence 只能证明「在线」：下线交给好友轮询判断，
+      // 否则用户只是关掉这个会话的 WS 就会被误判为离线。
+      var was = S.friendPresence[d.u];
+      if (d.on) S.friendPresence[d.u] = 1;
+      else if (was === undefined) S.friendPresence[d.u] = 0;
+      var friend = friendById(d.u);
+      if (friend && d.on) friend.online = true;
+      if (d.on && was === 0 && friend) notifyFriendOnline(friend);
       renderHeader();
+      if (S.tab === 'contacts') renderContacts();
+      if (S.tab === 'chats') renderConvs();
     } else if (d.t === 'revoke') {
       applyRevoke(d.id);
     } else if (d.t === 'edit') {
@@ -7486,6 +7673,18 @@ var qrcode = function() {
     reactionRow.appendChild(moreEmoji);
     menu.appendChild(reactionRow);
 
+    // 撤回放在最上面：手机上菜单可能很长，常用操作不该被挤到需要滚动才能点到
+    if (canRevoke(m)) {
+      menu.appendChild(menuButton('i-undo', '撤回消息', function () {
+        closeMenu();
+        uiConfirm({ message: '撤回后消息会从所有人的聊天里消失，确定吗？', okText: '撤回' })
+          .then(function (ok) {
+            if (ok) revokeMessage(m.id);
+          });
+      }));
+      menu.appendChild(ce('div', 'menu-sep'));
+    }
+
     // 文件和视频：菜单里也能直接打开预览
     if (!m.revokedAt && m.media && (m.kind === 'file' || m.kind === 'video')) {
       menu.appendChild(menuButton('i-file', m.kind === 'video' ? '播放视频' : '打开文件', function () {
@@ -7524,6 +7723,30 @@ var qrcode = function() {
       closeMenu();
     }));
 
+    // 拍一拍：私聊拍对方；群聊拍这条消息的发送者（自己的消息不显示）
+    if (!m.revokedAt && m.kind !== 'system') {
+      var pokeTarget = null;
+      if (S.conv && S.conv.kind === 'dm' && S.conv.peer) {
+        pokeTarget = {
+          id: S.conv.peer.id,
+          name: S.conv.peer.displayName,
+          label: '拍一拍 ' + (S.conv.peer.displayName || 'TA')
+        };
+      } else if (m.senderId && m.senderId !== S.me.id) {
+        pokeTarget = {
+          id: m.senderId,
+          name: m.sender ? m.sender.displayName : '',
+          label: '拍一拍 ' + ((m.sender && m.sender.displayName) || 'TA')
+        };
+      }
+      if (pokeTarget) {
+        menu.appendChild(menuButton('i-poke', pokeTarget.label, function () {
+          closeMenu();
+          pokeUser(pokeTarget.id, pokeTarget.name);
+        }));
+      }
+    }
+
     // 只有图片消息才有「加为表情包」（表情本身就不用再加了）
     if (!m.revokedAt && m.id && m.kind !== 'sticker' && messageImageIds(m).length) {
       menu.appendChild(menuButton('i-emoji', '添加为表情包', function () {
@@ -7549,16 +7772,6 @@ var qrcode = function() {
       }));
     }
 
-    if (canRevoke(m)) {
-      menu.appendChild(menuButton('i-trash', '撤回消息', function () {
-        closeMenu();
-        uiConfirm({ message: '撤回后消息会从所有人的聊天里消失，确定吗？', okText: '撤回' })
-          .then(function (ok) {
-            if (ok) revokeMessage(m.id);
-          });
-      }));
-    }
-
     var root = $('#menuRoot');
     root.appendChild(menu);
     S.menu = menu;
@@ -7568,8 +7781,9 @@ var qrcode = function() {
     var left;
     var top;
     if (typeof px === 'number' && typeof py === 'number') {
-      left = px;
-      top = py;
+      // 长按弹出的位置稍微避开手指，避免松手时又被当成点到了菜单项
+      left = px - 10;
+      top = py + 14;
     } else {
       var rect = anchor.getBoundingClientRect();
       left = rect.left - w + 20;
@@ -8133,7 +8347,74 @@ var qrcode = function() {
 
   function revokeMessage(id) {
     api('/api/messages/' + id + '/revoke', { method: 'POST' })
+      .then(function () {
+        // 不依赖 WS 回显：断线 / 弱网时自己的界面也要立刻变成「已撤回」
+        applyRevoke(id);
+      })
       .catch(function (e) { toast(e.message, true); });
+  }
+
+  /* ------------------------------- 拍一拍 -------------------------------- */
+
+  /**
+   * 拍一拍：不依赖右键 / 长按菜单，头像双击、好友菜单、私聊资料卡都能直接触发。
+   * convId 省略时拍当前打开的会话。
+   */
+  function pokeUser(userId, name, convId) {
+    var target = convId || S.activeId;
+    if (!target) return;
+    var inPlace = S.activeId === target;
+    api('/api/conversations/' + target + '/poke', {
+      method: 'POST',
+      body: { userId: userId || '' }
+    }).then(function (d) {
+      var msg = d.message;
+      if (msg) {
+        if (inPlace && !S.msgIds[msg.id]) receiveMessage(msg);
+        updateConvFromMessage(msg);
+      }
+      toast('已拍了拍' + (name ? ' ' + name : ''));
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /** 被拍时轻轻晃一下聊天区，给一个不打断输入的反馈 */
+  function pokeShake() {
+    var pane = $('#chatPane');
+    if (!pane) return;
+    pane.classList.remove('poke-shake');
+    void pane.offsetWidth;
+    pane.classList.add('poke-shake');
+    setTimeout(function () { pane.classList.remove('poke-shake'); }, 720);
+  }
+
+  /** 这条系统消息是不是「拍我」：由服务端拼好的 A 拍了拍 B 文案判断 */
+  function isPokeToMe(m) {
+    if (!m || m.kind !== 'system' || !S.me) return false;
+    if (m.senderId === S.me.id) return false;
+    var name = String(S.me.displayName || '');
+    if (!name) return false;
+    // 服务端文案固定以目标昵称结尾；用结尾匹配避免 bob 误命中 bobby
+    var tail = '拍了拍 ' + name;
+    var body = String(m.body || '');
+    return body.length >= tail.length && body.slice(body.length - tail.length) === tail;
+  }
+
+  /** 收到拍一拍：前台晃一下 + toast，后台用系统通知 */
+  function handlePokeNotice(m) {
+    if (!isPokeToMe(m)) return;
+    var who = (m.sender && m.sender.displayName) || '有人';
+    if (document.hidden) {
+      if (notifyEnabled()) {
+        showSystemNotification('拍一拍', {
+          body: who + ' 拍了拍你',
+          tag: 'mm-poke',
+          data: { conv: m.conversationId, url: '/?conv=' + encodeURIComponent(m.conversationId) }
+        });
+      }
+      return;
+    }
+    pokeShake();
+    toast(who + ' 拍了拍你');
   }
 
 
@@ -8644,14 +8925,21 @@ var qrcode = function() {
     }
     api('/api/users/' + uid).then(function (d) {
       var u = d.user;
+      var online = u.online === true || S.friendPresence[u.id] === 1 ||
+        Math.floor(Date.now() / 1000) - (u.lastSeenAt || 0) < 120;
       var body = ce('div', 'user-card');
       var head = ce('div', 'user-card-head');
-      head.appendChild(userAvatar(u, 72, 'lg'));
+      head.appendChild(presenceAvatar({
+        displayName: u.displayName,
+        avatarHue: u.avatarHue,
+        avatar: u.avatar || '',
+        online: online
+      }, 72, 'lg'));
       var info = ce('div', 'user-card-info');
       info.appendChild(ce('div', 'user-card-name', u.displayName));
       info.appendChild(ce('div', 'user-card-id', 'ID ' + (u.number || '—') + ' · @' + u.username));
-      var online = Math.floor(Date.now() / 1000) - (u.lastSeenAt || 0) < 120;
-      info.appendChild(ce('div', 'user-card-status', online ? '在线' : fmtLastSeen(u.lastSeenAt)));
+      info.appendChild(ce('div', 'user-card-status' + (online ? ' is-online' : ''),
+        online ? '在线' : fmtLastSeen(u.lastSeenAt)));
       var userStatus = statusLabel(u);
       if (userStatus) info.appendChild(ce('div', 'user-card-statusline', userStatus));
       head.appendChild(info);
@@ -10277,6 +10565,7 @@ var qrcode = function() {
     }
 
     item('查看资料', function () { openUserProfile(m.id); });
+    item('拍一拍', function () { pokeUser(m.id, m.displayName, c.id); });
 
     if (c.role === 'owner') {
       if (m.role === 'admin') {
@@ -10795,7 +11084,8 @@ var qrcode = function() {
     });
     input.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || e.isComposing) return;
-      if (e.shiftKey) {
+      // 纯触屏设备的回车键是换行：Enter 直接发送太容易误触，发送交给右侧按钮
+      if (e.shiftKey || isTouchOnly()) {
         e.preventDefault();
         insertComposerBreak();
         return;
@@ -10931,14 +11221,29 @@ var qrcode = function() {
       toggleSelect(m);
     }, true);
 
+    // 点一下头像看资料，双击头像拍一拍（触屏上没有悬停，延迟 240ms 区分两者）
+    var avatarTapTimer = 0;
+    var avatarTapUid = '';
     $('#msgInner').addEventListener('click', function (e) {
       var av = e.target.closest ? e.target.closest('.msg-avatar') : null;
       if (!av) return;
       var uid = av.getAttribute('data-uid');
-      if (uid) {
-        e.stopPropagation();
-        openUserProfile(uid);
+      if (!uid) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (avatarTapTimer && avatarTapUid === uid) {
+        clearTimeout(avatarTapTimer);
+        avatarTapTimer = 0;
+        avatarTapUid = '';
+        pokeUser(uid, '', S.activeId);
+        return;
       }
+      avatarTapUid = uid;
+      avatarTapTimer = setTimeout(function () {
+        avatarTapTimer = 0;
+        avatarTapUid = '';
+        openUserProfile(uid);
+      }, 240);
     });
 
     $('#msgInner').addEventListener('click', function (e) {
@@ -11023,9 +11328,6 @@ var qrcode = function() {
       lastTouchAt = Date.now();
     }, { passive: true });
     bindLongPress(msgInner, function (pt, target) {
-      // 触屏笔记本/带鼠标设备不启用长按，避免普通点击/按住弹出菜单
-      if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches ||
-        (window.matchMedia('(any-pointer: fine)').matches)) return;
       var row = target && target.closest ? target.closest('.msg') : null;
       if (!row) return;
       var id = row.getAttribute('data-id');
@@ -11036,6 +11338,22 @@ var qrcode = function() {
       if (!m) return;
       openMenu(m, row.querySelector('.bubble') || row, pt.x, pt.y);
     }, 480);
+
+    // 长按刚触发时，浏览器可能还会补一个 click（打开图片 / 会话 / 资料卡）。
+    // 用一次性的捕获拦截吞掉它；任何新的 pointerdown 都会解除，不影响随后点菜单。
+    document.addEventListener('click', function (e) {
+      if (!S.longPressAt || Date.now() - S.longPressAt > 800) return;
+      S.longPressAt = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    document.addEventListener('pointerdown', function () {
+      S.longPressAt = 0;
+    }, true);
+    // 部分浏览器没有 Pointer Events：新的触摸一定代表用户开始了下一次操作
+    document.addEventListener('touchstart', function () {
+      S.longPressAt = 0;
+    }, { capture: true, passive: true });
 
     // 任何左键/触摸按下都立即收起残留菜单（点击菜单内部除外）
     document.addEventListener('pointerdown', function (e) {
@@ -11121,6 +11439,7 @@ var qrcode = function() {
       if (document.hidden || !S.me) return;
       refreshConversations();
       pollMailUnread(false);
+      loadFriends();
       if (S.activeId && !S.wsOpen) connectWS(S.activeId);
     });
 
@@ -12611,9 +12930,12 @@ var qrcode = function() {
   var mailState = {
     address: '', aliases: [],
     folder: 'inbox', list: [], counts: {},
-    q: '', before: 0, done: false, loading: false,
+    q: '', before: 0, beforeId: '', done: false, loading: false,
     selected: {}, current: '', html: null,
-    els: null
+    els: null,
+    // 请求序号：切换文件夹 / 连续搜索时，过期响应不能覆盖新结果
+    listSeq: 0,
+    readSeq: 0
   };
 
   var MAIL_FOLDERS = [
@@ -12677,7 +12999,11 @@ var qrcode = function() {
       mailState.counts = d.counts || {};
       mailBadge(mailState.counts.unread || 0);
       S.mailUnread = mailState.counts.unread || 0;
-      if (mailState.els) renderMailNav();
+      if (mailState.els) {
+        renderMailNav();
+        // 未读数会影响「全部已读」按钮的可用状态
+        renderMailToolbar();
+      }
       return mailState.counts;
     }).catch(function () { return {}; });
   }
@@ -12718,6 +13044,7 @@ var qrcode = function() {
     mailState.current = '';
     mailState.done = false;
     mailState.before = 0;
+    mailState.beforeId = '';
     var body = openPanel({
       title: '邮箱',
       subtitle: '收发一体',
@@ -13023,22 +13350,33 @@ var qrcode = function() {
 
   /* ---------- 列表 ---------- */
   function loadMailList(reset) {
-    if (mailState.loading) return;
-    if (!reset && mailState.done) return;
+    // 加载下一页时防抖；重置（切文件夹 / 搜索）永远允许，并让旧请求的结果作废
+    if (!reset && (mailState.loading || mailState.done)) return;
+    var seq = (mailState.listSeq || 0) + 1;
+    mailState.listSeq = seq;
     mailState.loading = true;
     var url = '/api/mail?folder=' + mailState.folder + '&limit=40';
     if (mailState.q) url += '&q=' + encodeURIComponent(mailState.q);
-    if (!reset && mailState.before) url += '&before=' + mailState.before;
+    if (!reset && mailState.before) {
+      url += '&before=' + mailState.before;
+      if (mailState.beforeId) url += '&beforeId=' + encodeURIComponent(mailState.beforeId);
+    }
     api(url).then(function (d) {
+      if (seq !== mailState.listSeq) return;
       var rows = d.mails || [];
       if (reset) {
         mailState.list = rows;
         mailState.before = 0;
+        mailState.beforeId = '';
         mailState.selected = {};
       } else {
         mailState.list = mailState.list.concat(rows);
       }
-      if (rows.length) mailState.before = rows[rows.length - 1].receivedAt;
+      if (rows.length) {
+        var last = rows[rows.length - 1];
+        mailState.before = last.receivedAt;
+        mailState.beforeId = last.id || '';
+      }
       mailState.done = !d.hasMore;
       mailState.loading = false;
       if (mailState.els && mailState.els.total) {
@@ -13052,6 +13390,7 @@ var qrcode = function() {
       renderMailRows();
       renderMailToolbar();
     }).catch(function (e) {
+      if (seq !== mailState.listSeq) return;
       mailState.loading = false;
       toast(e.message, true);
     });
@@ -13060,6 +13399,8 @@ var qrcode = function() {
   function renderMailRows() {
     var scroller = mailState.els && mailState.els.scroller;
     if (!scroller) return;
+    // 选中一封邮件会整列表重绘：保留滚动位置，否则会跳回顶部
+    var keepTop = scroller.scrollTop;
     clear(scroller);
     var list = mailState.list;
     if (!list.length) {
@@ -13089,6 +13430,7 @@ var qrcode = function() {
     if (mailState.done) {
       scroller.appendChild(ce('div', 'mbx-end', '— 共 ' + list.length + ' 封 —'));
     }
+    scroller.scrollTop = keepTop;
   }
 
   function mailRow(m) {
@@ -13147,7 +13489,7 @@ var qrcode = function() {
           mailState.list = mailState.list.filter(function (x) { return x.id !== m.id; });
           if (mailState.current === m.id) { mailState.current = ''; renderReadPane(null); }
           renderMailRows();
-        } else {
+        } else if (row.parentNode) {
           row.parentNode.replaceChild(mailRow(m), row);
         }
         refreshMailCounts();
@@ -13165,10 +13507,14 @@ var qrcode = function() {
     // 网页版/纯文本只对当前这封邮件生效，换一封就回到「纯文本优先」，避免一封信切到网页版后所有邮件都走 HTML
     if (mailState.current !== id) mailState.html = null;
     mailState.current = id;
+    var seq = (mailState.readSeq || 0) + 1;
+    mailState.readSeq = seq;
     Array.prototype.forEach.call(mailState.els.rows.querySelectorAll('.mbx-row'), function (n) {
       n.classList.toggle('is-on', n.getAttribute('data-id') === id);
     });
     api('/api/mail/' + id + (keepRead ? '?keep=1' : '')).then(function (d) {
+      // 快速连点 / 打开后又返回：过期响应直接丢弃，避免正文被上一封覆盖
+      if (seq !== mailState.readSeq || mailState.current !== id) return;
       var mail = d.mail || {};
       for (var i = 0; i < mailState.list.length; i++) {
         if (mailState.list[i].id === id) {
@@ -13179,7 +13525,10 @@ var qrcode = function() {
       renderMailRows();
       renderReadPane(mail);
       if (!keepRead) refreshMailCounts();
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) {
+      if (seq !== mailState.readSeq) return;
+      toast(e.message, true);
+    });
   }
 
   /** 批量操作后统一刷新 */
@@ -13377,6 +13726,7 @@ var qrcode = function() {
     }
     act(null, '标为未读', function () {
       api('/api/mail/' + mail.id, { method: 'PATCH', body: { isRead: false } }).then(function () {
+        mail.isRead = false;
         for (var i = 0; i < mailState.list.length; i++) {
           if (mailState.list[i].id === mail.id) mailState.list[i].isRead = false;
         }
@@ -13918,9 +14268,14 @@ var qrcode = function() {
       replyToId: '',
       files: [],
       dirty: false,
+      rev: 0,
       saving: false,
+      savePromise: null,
+      savePending: false,
       saveTimer: 0,
       sending: false,
+      sendQueued: false,
+      discardQueued: false,
       editor: null
     };
     mailCompose = st;
@@ -14421,6 +14776,7 @@ var qrcode = function() {
   function mailComposeTouch(st) {
     if (!st || st.sending) return;
     st.dirty = true;
+    st.rev = (st.rev || 0) + 1;
     clearTimeout(st.saveTimer);
     st.saveTimer = setTimeout(function () { mailComposeSave(st, true); }, 900);
   }
@@ -14439,6 +14795,7 @@ var qrcode = function() {
     var text = st.editor ? (st.editor.innerText || '') : '';
     return {
       id: st.id || '',
+      draftId: st.id || '',
       from: st.from,
       to: st.to,
       cc: st.cc,
@@ -14460,26 +14817,51 @@ var qrcode = function() {
   }
 
   function mailComposeSave(st, silent) {
-    if (!st || st.sending || st.saving) return Promise.resolve();
+    if (!st || st.sending) return Promise.resolve();
     clearTimeout(st.saveTimer);
     var payload = mailComposePayload(st);
     if (mailComposeEmpty(payload)) return Promise.resolve();
+    // 上一笔保存还没回来：记一下，等它完成后把最新内容再存一次
+    if (st.saving) {
+      st.savePending = true;
+      return st.savePromise || Promise.resolve();
+    }
+    var rev = st.rev || 0;
     st.saving = true;
-    return api('/api/mail/drafts', { method: 'POST', body: payload }).then(function (d) {
+    st.savePromise = api('/api/mail/drafts', { method: 'POST', body: payload }).then(function (d) {
       st.saving = false;
+      st.savePromise = null;
       if (d.id) st.id = d.id;
-      st.dirty = false;
+      // 保存期间又改过内容就保持 dirty，下面会自动补存一次
+      if (rev === (st.rev || 0)) st.dirty = false;
       if (!silent) toast('草稿已保存');
+      if (st.savePending || (st.dirty && rev !== (st.rev || 0))) {
+        st.savePending = false;
+        return mailComposeSave(st, true);
+      }
       return d;
     }).catch(function (e) {
       st.saving = false;
+      st.savePromise = null;
       if (!silent) toast(e.message, true);
     });
+    return st.savePromise;
   }
 
   function mailComposeSend(st) {
     if (!st || st.sending) return;
     if (!st.ready) { toast('内容还在加载，稍等一下', true); return; }
+    // 草稿自动保存还在飞行中：先等它落库，否则发完信草稿可能又被写回来
+    if (st.saving) {
+      if (!st.sendQueued) {
+        st.sendQueued = true;
+        (st.savePromise || Promise.resolve()).then(function () {
+          st.sendQueued = false;
+          mailComposeSend(st);
+        });
+      }
+      return;
+    }
     var payload = mailComposePayload(st);
     if (!payload.to.length) { toast('请先填写收件人', true); st.toField.focus(); return; }
     if (!String(payload.text || '').trim() && payload.html.replace(/<[^>]+>/g, '').trim() === '') {
@@ -14510,6 +14892,16 @@ var qrcode = function() {
   function mailComposeDiscard(st) {
     if (!st) return;
     clearTimeout(st.saveTimer);
+    if (st.saving) {
+      if (!st.discardQueued) {
+        st.discardQueued = true;
+        (st.savePromise || Promise.resolve()).then(function () {
+          st.discardQueued = false;
+          mailComposeDiscard(st);
+        });
+      }
+      return;
+    }
     if (!st.id) { go('/mail'); return; }
     uiConfirm({ message: '丢弃这封草稿？丢弃后无法恢复。', okText: '丢弃' }).then(function (ok) {
       if (!ok) return;
@@ -16135,6 +16527,12 @@ var qrcode = function() {
       if (S.tab !== 'chats') setTab('chats');
       var conv = queryParam('conv');
       if (conv && conv !== S.activeId) openConv(conv);
+      else if (!conv && window.innerWidth <= 760 &&
+        document.body.classList.contains('chat-open')) {
+        // 手机返回键回到列表：地址已经不带 conv，收起聊天区并断开该会话的 WS
+        S.chatPushed = false;
+        closeChatView();
+      }
       return;
     }
 

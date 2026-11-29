@@ -143,7 +143,8 @@
     });
     input.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || e.isComposing) return;
-      if (e.shiftKey) {
+      // 纯触屏设备的回车键是换行：Enter 直接发送太容易误触，发送交给右侧按钮
+      if (e.shiftKey || isTouchOnly()) {
         e.preventDefault();
         insertComposerBreak();
         return;
@@ -279,14 +280,29 @@
       toggleSelect(m);
     }, true);
 
+    // 点一下头像看资料，双击头像拍一拍（触屏上没有悬停，延迟 240ms 区分两者）
+    var avatarTapTimer = 0;
+    var avatarTapUid = '';
     $('#msgInner').addEventListener('click', function (e) {
       var av = e.target.closest ? e.target.closest('.msg-avatar') : null;
       if (!av) return;
       var uid = av.getAttribute('data-uid');
-      if (uid) {
-        e.stopPropagation();
-        openUserProfile(uid);
+      if (!uid) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (avatarTapTimer && avatarTapUid === uid) {
+        clearTimeout(avatarTapTimer);
+        avatarTapTimer = 0;
+        avatarTapUid = '';
+        pokeUser(uid, '', S.activeId);
+        return;
       }
+      avatarTapUid = uid;
+      avatarTapTimer = setTimeout(function () {
+        avatarTapTimer = 0;
+        avatarTapUid = '';
+        openUserProfile(uid);
+      }, 240);
     });
 
     $('#msgInner').addEventListener('click', function (e) {
@@ -371,9 +387,6 @@
       lastTouchAt = Date.now();
     }, { passive: true });
     bindLongPress(msgInner, function (pt, target) {
-      // 触屏笔记本/带鼠标设备不启用长按，避免普通点击/按住弹出菜单
-      if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches ||
-        (window.matchMedia('(any-pointer: fine)').matches)) return;
       var row = target && target.closest ? target.closest('.msg') : null;
       if (!row) return;
       var id = row.getAttribute('data-id');
@@ -384,6 +397,22 @@
       if (!m) return;
       openMenu(m, row.querySelector('.bubble') || row, pt.x, pt.y);
     }, 480);
+
+    // 长按刚触发时，浏览器可能还会补一个 click（打开图片 / 会话 / 资料卡）。
+    // 用一次性的捕获拦截吞掉它；任何新的 pointerdown 都会解除，不影响随后点菜单。
+    document.addEventListener('click', function (e) {
+      if (!S.longPressAt || Date.now() - S.longPressAt > 800) return;
+      S.longPressAt = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    document.addEventListener('pointerdown', function () {
+      S.longPressAt = 0;
+    }, true);
+    // 部分浏览器没有 Pointer Events：新的触摸一定代表用户开始了下一次操作
+    document.addEventListener('touchstart', function () {
+      S.longPressAt = 0;
+    }, { capture: true, passive: true });
 
     // 任何左键/触摸按下都立即收起残留菜单（点击菜单内部除外）
     document.addEventListener('pointerdown', function (e) {
@@ -469,6 +498,7 @@
       if (document.hidden || !S.me) return;
       refreshConversations();
       pollMailUnread(false);
+      loadFriends();
       if (S.activeId && !S.wsOpen) connectWS(S.activeId);
     });
 

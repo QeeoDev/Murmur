@@ -53,13 +53,25 @@
     var row = ce('div', 'conv' + (viewingConv(c.id) ? ' is-on' : '') + (c.archived ? ' is-archived' : ''));
     var isGroup = c.kind === 'group';
     var name = c.title || '未命名会话';
-    row.appendChild(avatarEl(
-      name,
-      isGroup ? hueFor(c.id) : (c.peer ? c.peer.avatarHue : 210),
-      38,
-      '',
-      isGroup ? (c.avatar || '') : (c.peer ? (c.peer.avatar || '') : '')
-    ));
+    var peerOnline = !!(c.kind === 'dm' && c.peer &&
+      (S.friendPresence[c.peer.id] === 1 ||
+        Math.floor(Date.now() / 1000) - (c.peer.lastSeenAt || 0) < 120));
+    if (isGroup) {
+      row.appendChild(avatarEl(
+        name,
+        hueFor(c.id),
+        38,
+        '',
+        c.avatar || ''
+      ));
+    } else {
+      row.appendChild(presenceAvatar({
+        displayName: name,
+        avatarHue: c.peer ? c.peer.avatarHue : 210,
+        avatar: c.peer ? (c.peer.avatar || '') : '',
+        online: peerOnline
+      }, 38));
+    }
 
     var main = ce('div', 'conv-main');
     var line = ce('div', 'conv-line');
@@ -128,6 +140,8 @@
   function renderConvs() {
     if (S.tab !== 'chats') return;
     var body = $('#listBody');
+    // 列表每 8 秒会随轮询重绘：保留滚动位置，否则正在翻列表会被弹回顶部
+    var keepTop = body.scrollTop;
     clear(body);
     $('#listTitle').textContent = '消息';
     $('#newBtn').hidden = false;
@@ -171,6 +185,7 @@
       body.appendChild(row);
       if (open) archived.forEach(function (c) { body.appendChild(convItem(c)); });
     }
+    body.scrollTop = keepTop;
   }
 
   function renderRailDot() {

@@ -289,6 +289,7 @@
     }
 
     item('查看资料', function () { openUserProfile(m.id); });
+    item('拍一拍', function () { pokeUser(m.id, m.displayName, c.id); });
 
     if (c.role === 'owner') {
       if (m.role === 'admin') {

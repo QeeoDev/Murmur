@@ -585,6 +585,20 @@
       line.appendChild(bubble);
     }
     if (!mine) line.appendChild(state);
+    // 触屏上右键不可用：额外给一枚「更多」按钮，长按之外也能直接打开消息菜单
+    if (m.id) {
+      var moreBtn = ce('button', 'msg-more');
+      moreBtn.type = 'button';
+      moreBtn.title = '消息操作';
+      moreBtn.setAttribute('aria-label', '消息操作');
+      moreBtn.appendChild(icon('i-more'));
+      moreBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openMenu(m, moreBtn);
+      });
+      line.appendChild(moreBtn);
+    }
     main.appendChild(line);
     main.appendChild(reactionsEl(m));
     row.appendChild(main);
@@ -713,7 +727,8 @@
       delete S.typing[m.senderId];
       renderHeader();
       markRead(S.lastSeq);
-      notifyMessage(m);
+      // 拍我的系统消息已经由 handlePokeNotice 发过专门通知，不再走普通新消息通知
+      if (!isPokeToMe(m)) notifyMessage(m);
     }
     renderReadState();
     saveActiveCache();

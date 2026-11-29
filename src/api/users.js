@@ -2,7 +2,7 @@
  * Murmur · 用户搜索与资料
  */
 import { add } from './router.js';
-import { json, fail, cleanText, rateLimit, likePattern } from '../lib.js';
+import { json, fail, cleanText, rateLimit, likePattern, nowSec } from '../lib.js';
 import { relation, relations } from './friends.js';
 
 function brief(u) {
@@ -20,6 +20,7 @@ function brief(u) {
     statusEmoji: u.status_emoji || '',
     statusText: u.status_text || '',
     lastSeenAt: u.last_seen_at,
+    online: nowSec() - (u.last_seen_at || 0) < 120,
   };
 }
 

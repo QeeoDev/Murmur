@@ -649,3 +649,57 @@ add('POST', '/api/conversations/:id/typing', async ({ env, user, params }) => {
   await broadcast(env, params.id, { t: 'typing', u: user.id, n: user.display_name }, user.id);
   return json({ ok: true });
 });
+
+/**
+ * 拍一拍：一条系统消息，广播走普通消息通道。
+ * 私聊默认拍对方，群聊用 body.userId 指定拍谁；不传或拍自己就是「拍了拍自己」。
+ */
+add('POST', '/api/conversations/:id/poke', async ({ request, env, user, params }) => {
+  const member = await loadMember(env, params.id, user.id);
+  if (!member) return fail('你不在该会话中', 403);
+  const conv = await loadConv(env, params.id);
+  if (!conv) return fail('会话不存在', 404);
+
+  const rl = await rateLimit(env, `poke:${user.id}`, 20, 60);
+  if (!rl.allowed) return fail('拍得太频繁了，歇一下再拍', 429);
+
+  const body = await request.json().catch(() => ({}));
+  let targetId = cleanText(body.userId, 40);
+  if (!targetId && conv.kind === 'dm') {
+    const peer = await env.DB.prepare(
+      'SELECT user_id FROM members WHERE conversation_id = ? AND user_id != ? LIMIT 1',
+    ).bind(conv.id, user.id).first();
+    targetId = peer ? peer.user_id : '';
+  }
+
+  let target = null;
+  if (targetId && targetId !== user.id) {
+    const targetMember = await loadMember(env, conv.id, targetId);
+    if (!targetMember) return fail('对方不在这个会话里', 400);
+    target = await env.DB.prepare('SELECT id, display_name FROM users WHERE id = ? AND disabled = 0')
+      .bind(targetId).first();
+    if (!target) return fail('对方账号不可用', 400);
+  }
+
+  // 私聊拉黑、群全员禁言等规则和发消息一致
+  const denied = await postDenied(env, conv, member, user.id);
+  if (denied) return fail(denied.error, denied.status);
+
+  const actor = String(user.display_name || user.username || '有人');
+  const text = target
+    ? actor + ' 拍了拍 ' + String(target.display_name || '对方')
+    : actor + ' 拍了拍自己';
+
+  const message = await insertMessage(env, {
+    conversationId: conv.id,
+    senderId: user.id,
+    kind: 'system',
+    body: text,
+  });
+  if (message && message.seq) {
+    await env.DB.prepare(
+      'UPDATE members SET last_read_seq = CASE WHEN last_read_seq < ? THEN ? ELSE last_read_seq END WHERE conversation_id = ? AND user_id = ?',
+    ).bind(message.seq, message.seq, conv.id, user.id).run();
+  }
+  return json({ ok: true, message });
+});
