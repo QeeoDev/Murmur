@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Murmur</title>
+<meta name="description" content="Murmur —— 一个安静、克制的私密聊天工具。邀请制注册，支持单聊、群聊、图片与文件。">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Murmur">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="icon" id="siteFavicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234d6bfe'/%3E%3Cpath d='M7 13v6M11 9v14M16 5.5v21M21 9v14M25 13v6' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3.6 9.8v4.4M7.8 6.4v11.2M12 3.4v17.2M16.2 6.4v11.2M20.4 9.8v4.4"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.6 5.6h14.8a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-7.8L6.4 21v-3.2H4.6a2 2 0 0 1-2-2V7.6a2 2 0 0 1 2-2Z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9.2" cy="8.4" r="3.4"/><path d="M3.4 20c0-3.2 2.6-5.4 5.8-5.4s5.8 2.2 5.8 5.4"/><path d="M16.4 5.4a3.2 3.2 0 0 1 0 6M17.6 14.8c2.4.5 4 2.4 4 5.2"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1Z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.4" y="3.4" width="6.2" height="6.2" rx="1.2"/><rect x="14.4" y="3.4" width="6.2" height="6.2" rx="1.2"/><rect x="3.4" y="14.4" width="6.2" height="6.2" rx="1.2"/><path d="M14.4 14.4h3v3M20.6 14.4v2.2M14.4 20.6h2.2M20.6 19.4v1.2"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.8" cy="10.8" r="2.1"/><path d="M5.6 16.2c.5-1.6 1.7-2.4 3.2-2.4s2.7.8 3.2 2.4M14.2 9.4h4.2M14.2 12.4h4.2M14.2 15.4h2.6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.4 4.4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10.4 13.6M21 3l-6.6 18-4-8-8-4L21 3Z"/></symbol>
+  <symbol id="i-emoji" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M8.6 14c.7 1.5 1.9 2.3 3.4 2.3s2.7-.8 3.4-2.3"/><circle cx="9.3" cy="9.7" r="1" fill="currentColor" stroke="none"/><circle cx="14.7" cy="9.7" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-read" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.2l2.5 2.5 5.2-5.4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.6" width="18" height="14.8" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4.4 17.4 4.6-4.2 3.4 3 2.8-2.4 4.6 4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.4 3.4H7a2 2 0 0 0-2 2v13.2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9Z"/><path d="M13.4 3.4V9H19"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.4" width="6" height="11" rx="3"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6V21M9 21h6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.2 12 15.2 18 9.2"/></symbol>
+  <symbol id="i-double-down" viewBox="0 0 24 24"><path d="M6.4 8.2 12 13.2l5.6-5"/><path d="M6.4 14.4 12 19.4l5.6-5"/></symbol>
+  <symbol id="i-double-up" viewBox="0 0 24 24"><path d="M6.4 15.8 12 10.8l5.6 5"/><path d="M6.4 9.6 12 4.6l5.6 5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5.6v12.8M15 5.6v12.8"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="m4.2 7.4 7.8 5.6 7.8-5.6"/></symbol>
+  <symbol id="i-moments" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.9 12h16.2"/><path d="M12 3.8c2.5 2.4 2.5 13.9 0 16.4"/><path d="M12 3.8c-2.5 2.4-2.5 13.9 0 16.4"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3.8h8.6L18 7.2V20.2H6z"/><path d="M9 10.4h6M9 13.4h6M9 16.4h3.6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.2s-7.2-4.5-7.2-9.2a4 4 0 0 1 7.2-2.4 4 4 0 0 1 7.2 2.4c0 4.7-7.2 9.2-7.2 9.2Z"/></symbol>
+  <symbol id="i-heart-solid" viewBox="0 0 24 24"><path d="M12 20.2s-7.2-4.5-7.2-9.2a4 4 0 0 1 7.2-2.4 4 4 0 0 1 7.2 2.4c0 4.7-7.2 9.2-7.2 9.2Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-star-solid" viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.7l5.4-.8Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.4 5 6.2v6c0 4.2 2.9 7.4 7 8.4 4.1-1 7-4.2 7-8.4v-6Z"/><path d="m9.2 12.2 2 2 3.6-3.8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.4 5.6v12.8L19 12Z"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M20.2 11.8a7.4 7.4 0 0 1-7.4 7.4H8.2L4 22.2v-4.3a7.4 7.4 0 0 1 4.4-13.5h4.4a7.4 7.4 0 0 1 7.4 7.4Z"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.4 4.4M8.4 11h5.2"/></symbol>
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.4 4.4M8.4 11h5.2M11 8.4v5.2"/></symbol>
+  <symbol id="i-rot-left" viewBox="0 0 24 24"><path d="M5 9.6A7.6 7.6 0 1 1 4.4 13"/><path d="M4.6 4.8v4.8h4.8"/></symbol>
+  <symbol id="i-rot-right" viewBox="0 0 24 24"><path d="M19 9.6A7.6 7.6 0 1 0 19.6 13"/><path d="M19.4 4.8v4.8h-4.8"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5.6A1.6 1.6 0 0 1 5.6 4H9M15 4h3.4A1.6 1.6 0 0 1 20 5.6V9M20 15v3.4a1.6 1.6 0 0 1-1.6 1.6H15M9 20H5.6A1.6 1.6 0 0 1 4 18.4V15"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4.4 13h4l1.4 2.4h4.4l1.4-2.4h4"/><rect x="4" y="5" width="16" height="14" rx="2.4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.7l5.4-.8Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-4.9"/><path d="M19 4.6V9h-4.4"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m9.2 12.6 5.6-5.6a2.6 2.6 0 0 1 3.7 3.7l-7.4 7.4a4.4 4.4 0 0 1-6.2-6.2l7.2-7.2"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.4h3.2l1.6-2.2h6.4l1.6 2.2H20a1.4 1.4 0 0 1 1.4 1.4v8A1.4 1.4 0 0 1 20 19.2H4A1.4 1.4 0 0 1 2.6 17.8v-8A1.4 1.4 0 0 1 4 8.4Z"/><circle cx="12" cy="13.4" r="3.2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 7.6"/></symbol>
+  <symbol id="i-check-double" viewBox="0 0 24 24"><path d="m2.6 12.6 4 4L15 8.2"/><path d="m9.6 16.6 8.4-8.4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2m0 14.4v2.2M2.6 12h2.2m14.4 0h2.2M5.2 5.2l1.6 1.6m10.4 10.4 1.6 1.6m0-13.6-1.6 1.6M6.8 17.2l-1.6 1.6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.8A8.4 8.4 0 0 1 9.2 3.8a8.4 8.4 0 1 0 11 11Z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.6 19.4h3.2L19.2 8.2a2.1 2.1 0 0 0 0-3l-.4-.4a2.1 2.1 0 0 0-3 0L4.6 16.2Z"/><path d="M14.4 6.2 17.8 9.6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5.2h5V7M6.6 7l.8 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.4 7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5v10m0 0 3.8-3.8M12 14.5 8.2 10.7M4.8 19.2h14.4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.6h6l-.8 5.2 3.2 3v2H6.6v-2l3.2-3L9 3.6Z"/><path d="M12 13.8v6.6"/></symbol>
+  <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M6.4 9.4a5.6 5.6 0 0 1 8.9-4.6"/><path d="M17.6 10.5c0 2.9 1.4 4 1.4 4H9"/><path d="M10 17.6a2.1 2.1 0 0 0 4 0"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4.4" width="18" height="4.4" rx="1.6"/><path d="M4.6 8.8v9.4a1.8 1.8 0 0 0 1.8 1.8h11.2a1.8 1.8 0 0 0 1.8-1.8V8.8M9.6 12.6h4.8"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.2" cy="11.8" r="3.8"/><path d="M11.6 10.4 19.6 2.4M16.4 5.6l2.4 2.4M13.9 8.1l2.4 2.4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.6"/><path d="M5.5 15.2V5.4A1.4 1.4 0 0 1 6.9 4h9.4"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M13.4 5.4 20 12l-6.6 6.6"/><path d="M20 12H8.4a4.4 4.4 0 0 0-4.4 4.4V19"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M10.6 5.4 4 12l6.6 6.6"/><path d="M4 12h11.6a4.4 4.4 0 0 1 4.4 4.4V19"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.6V12l3 1.8"/></symbol>
+  <symbol id="i-essence" viewBox="0 0 24 24"><path d="M4.6 5.6h14.8a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-7.8L6.4 21v-3.2H4.6a2 2 0 0 1-2-2V7.6a2 2 0 0 1 2-2Z"/><path d="m12 8.4 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4Z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9.4 4.6H5.6a1.6 1.6 0 0 0-1.6 1.6v11.6a1.6 1.6 0 0 0 1.6 1.6h3.8"/><path d="M14.6 8.2 18.8 12l-4.2 3.8M18.8 12H9"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M8.6 14.2a4.2 4.2 0 0 0 6.8 0"/><circle cx="9.4" cy="9.8" r=".9" fill="currentColor" stroke="none"/><circle cx="14.6" cy="9.8" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9.6" cy="8.2" r="3.6"/><path d="M3.2 20c0-3.3 2.8-5.6 6.4-5.6 1.6 0 3 .4 4.1 1.2"/><path d="M17.6 13.6v6M14.6 16.6h6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.6 19.4h3.2L19.2 8.2a2.1 2.1 0 0 0 0-3l-.4-.4a2.1 2.1 0 0 0-3 0L4.6 16.2Z"/></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M14.6 4.6h3.8a1.6 1.6 0 0 1 1.6 1.6v11.6a1.6 1.6 0 0 1-1.6 1.6h-3.8"/><path d="M9.4 8.2 5.2 12l4.2 3.8M5.2 12h9.6"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4.6 9.4h3.2L12.6 5.8v12.4L7.8 14.6H4.6Z"/><path d="M16 9.4a3.6 3.6 0 0 1 0 5.2M18.6 7a7.2 7.2 0 0 1 0 10"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4.6 9.4h3.2L12.6 5.8v12.4L7.8 14.6H4.6Z"/><path d="m16.2 9.6 4.6 4.6M20.8 9.6l-4.6 4.6"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M9.4 4.4H4.4v5M14.6 4.4h5v5M19.6 14.6v5h-5M4.4 14.6v5h5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.4 8.6-4 3.4 4 3.4M15.6 8.6l4 3.4-4 3.4M13.4 5.6l-2.8 12.8"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5.6 5.4h9.6l3.4 3.4v9.8H5.6Z"/><path d="M8.6 5.4v4.4h6V5.4M8.6 18.6v-5.2h6.8v5.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.4h11M9 12h11M9 17.6h11M4.6 6.4h1M4.6 12h1M4.6 17.6h1"/></symbol>
+</svg>
+
+<!-- 登录 / 注册 -->
+<div class="auth" id="authView" hidden>
+  <div class="auth-card">
+    <div class="auth-intro">
+      <span class="auth-logo" id="authLogo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3.6 9.8v4.4M7.8 6.4v11.2M12 3.4v17.2M16.2 6.4v11.2M20.4 9.8v4.4"/></svg>
+      </span>
+      <p class="auth-wordmark" id="authBrand">Murmur</p>
+      <h1 class="auth-headline">低声说话，<br>也能被听见。</h1>
+      <p class="auth-sub">只属于你和少数人的聊天空间。没有推荐，没有陌生人。</p>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-tabs" id="authTabs">
+        <button type="button" class="is-on" data-auth-tab="login">登录</button>
+        <button type="button" data-auth-tab="register">注册</button>
+      </div>
+
+      <form id="loginForm" autocomplete="on">
+        <label class="field">
+          <span>邮箱 / ID</span>
+          <input name="identifier" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="邮箱或 9 位数字 ID" required>
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input type="password" name="password" autocomplete="current-password" placeholder="至少 8 位" required>
+        </label>
+        <div class="form-err" id="loginErr"></div>
+        <button class="btn btn-primary btn-block" type="submit" id="loginBtn">进入 Murmur</button>
+      </form>
+
+      <form id="registerForm" autocomplete="on" hidden>
+        <label class="field">
+          <span>邮箱</span>
+          <input type="email" name="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="you@example.com" required>
+        </label>
+        <label class="field">
+          <span>用户名</span>
+          <input name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32" placeholder="1-32 位，支持中文、字母、数字、下划线" required>
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="32" placeholder="8-32 位，支持特殊字符" required>
+        </label>
+        <label class="field" id="inviteField">
+          <span>邀请码</span>
+          <input name="invite" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="8 位邀请码">
+        </label>
+        <div class="form-err" id="regErr"></div>
+        <button class="btn btn-primary btn-block" type="submit" id="regBtn">创建账号</button>
+      </form>
+
+      <p class="auth-switch">
+        <span id="authSwitchText">没有账号？</span><button type="button" class="auth-link" id="authSwitch">切换到注册</button><span id="authSwitchTail">，或向朋友要一枚邀请码。</span>
+      </p>
+      <p class="auth-notice" id="authNotice" hidden></p>
+    </div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div class="app" id="appView" hidden>
+  <nav class="rail">
+    <button class="rail-avatar" id="railMe" title="我的资料" aria-label="我的资料"></button>
+    <div class="rail-tabs">
+      <button class="rail-tab is-on" data-tab="chats" title="消息" aria-label="消息">
+        <svg class="ic"><use href="#i-chat" xlink:href="#i-chat"></use></svg>
+        <span class="rail-dot" id="railDot" hidden></span>
+      </button>
+      <button class="rail-tab" data-tab="discover" title="发现" aria-label="发现">
+        <svg class="ic"><use href="#i-compass" xlink:href="#i-compass"></use></svg>
+      </button>
+      <button class="rail-tab" data-tab="contacts" title="联系人" aria-label="联系人">
+        <svg class="ic"><use href="#i-users" xlink:href="#i-users"></use></svg>
+        <span class="rail-dot" id="contactsDot" hidden></span>
+      </button>
+      <button class="rail-tab" id="archiveTab" title="记录" aria-label="记录">
+        <svg class="ic"><use href="#i-archive" xlink:href="#i-archive"></use></svg>
+      </button>
+      <button class="rail-tab" id="momentsTab" title="朋友圈" aria-label="朋友圈">
+        <svg class="ic"><use href="#i-moments" xlink:href="#i-moments"></use></svg>
+        <span class="rail-dot" id="momentsDot" hidden></span>
+      </button>
+      <button class="rail-tab" id="mailTab" title="邮箱" aria-label="邮箱">
+        <svg class="ic"><use href="#i-mail" xlink:href="#i-mail"></use></svg>
+        <span class="rail-count" id="mailDot" hidden>0</span>
+      </button>
+    </div>
+    <div class="rail-bottom">
+      <button class="rail-tab" data-tab="settings" title="设置" aria-label="设置">
+        <svg class="ic"><use href="#i-settings" xlink:href="#i-settings"></use></svg>
+      </button>
+      <button class="rail-tab" id="themeBtn" title="切换主题" aria-label="切换主题">
+        <svg class="ic"><use href="#i-moon" xlink:href="#i-moon"></use></svg>
+      </button>
+    </div>
+  </nav>
+
+  <section class="list-pane">
+    <div class="list-head">
+      <div class="list-top">
+        <h2 id="listTitle">消息</h2>
+        <button class="icon-btn" id="newBtn" title="发起聊天" aria-label="发起聊天">
+          <svg class="ic"><use href="#i-plus" xlink:href="#i-plus"></use></svg>
+        </button>
+      </div>
+      <div class="search-box">
+        <svg class="ic"><use href="#i-search" xlink:href="#i-search"></use></svg>
+        <input id="searchInput" type="search" name="search" placeholder="搜索会话或用户" autocomplete="off" autocapitalize="off" spellcheck="false" role="searchbox">
+      </div>
+    </div>
+    <div class="list-body" id="listBody"></div>
+  </section>
+
+  <main class="chat-pane" id="chatPane">
+    <header class="chat-head" id="chatHead" hidden>
+      <button class="icon-btn back-btn" id="backBtn" title="返回" aria-label="返回">
+        <svg class="ic"><use href="#i-back" xlink:href="#i-back"></use></svg>
+      </button>
+      <div class="chat-title">
+        <div class="chat-name" id="chatName"></div>
+        <div class="chat-sub" id="chatSub"></div>
+      </div>
+      <button class="icon-btn info-pill" id="asideBtn" title="会话信息" aria-label="会话信息">
+        <svg class="ic"><use href="#i-more" xlink:href="#i-more"></use></svg>
+      </button>
+    </header>
+
+    <button class="scroll-bottom scroll-top" id="scrollTopBtn" hidden title="回到顶部" aria-label="回到顶部">
+      <svg class="ic scroll-bottom-ic"><use href="#i-double-up" xlink:href="#i-double-up"></use></svg>
+    </button>
+
+    <div class="msg-scroll" id="msgScroll" hidden>
+      <div class="load-more"><button class="btn btn-ghost btn-sm" id="loadMoreBtn" hidden>加载更早的消息</button></div>
+      <div class="msg-inner" id="msgInner"></div>
+      <div class="drop-hint" id="dropHint" hidden>松手即可发送文件</div>
+    </div>
+
+
+    <button class="scroll-bottom" id="scrollBottomBtn" hidden title="回到底部" aria-label="回到底部">
+      <svg class="ic scroll-bottom-ic"><use href="#i-double-down" xlink:href="#i-double-down"></use></svg>
+      <span class="scroll-bottom-badge" id="scrollBottomBadge" hidden></span>
+    </button>
+    <div class="composer" id="composer" hidden>
+      <div class="reply-strip" id="replyStrip" hidden>
+        <div class="grow" id="replyText"></div>
+        <button class="icon-btn" id="replyClose" title="取消回复" aria-label="取消回复">
+          <svg class="ic"><use href="#i-close" xlink:href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="attach-strip" id="attachStrip" hidden>
+        <div class="attach-thumb" id="attachThumb"></div>
+        <div class="attach-meta">
+          <div class="attach-name" id="attachName"></div>
+          <div class="attach-size" id="attachSize"></div>
+        </div>
+        <button class="icon-btn" id="attachCancel" title="取消附件" aria-label="取消附件">
+          <svg class="ic"><use href="#i-close" xlink:href="#i-close"></use></svg>
+        </button>
+        <div class="upload-track"><i id="uploadBar"></i></div>
+      </div>
+      <div class="record-bar" id="recordBar" hidden>
+        <span class="record-dot"></span>
+        <span class="record-time" id="recordTime">0:00</span>
+        <span class="record-wave" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </span>
+        <span class="record-hint">正在录音</span>
+        <button class="btn btn-sm btn-ghost" id="recordCancel" type="button">取消</button>
+        <button class="btn btn-sm btn-primary" id="recordSend" type="button">发送</button>
+      </div>
+      <div class="composer-box">
+        <div class="composer-input is-empty" id="input" contenteditable="true" role="textbox"
+          aria-multiline="true" aria-label="消息输入框"
+          data-placeholder="输入消息，Enter 发送，Shift + Enter 换行"></div>
+        <div class="sticker-pop" id="stickerPop" hidden></div>
+        <div class="mention-pop" id="mentionPop" hidden></div>
+        <div class="mode-pop" id="imgModePop" hidden></div>
+        <div class="composer-tools">
+          <button class="icon-btn" id="emojiBtn" title="表情 / 贴纸 / 表情包" aria-label="表情 / 贴纸 / 表情包">
+            <svg class="ic"><use href="#i-emoji" xlink:href="#i-emoji"></use></svg>
+          </button>
+          <span class="split-btn">
+            <button class="icon-btn" id="imgBtn" title="发送图片或视频" aria-label="发送图片或视频">
+              <svg class="ic"><use href="#i-image" xlink:href="#i-image"></use></svg>
+            </button>
+            <button class="split-caret" id="imgModeBtn" title="选择发送方式" aria-label="选择发送方式">
+              <svg class="ic"><use href="#i-down" xlink:href="#i-down"></use></svg>
+            </button>
+          </span>
+          <button class="icon-btn" id="fileBtn" title="发送文件" aria-label="发送文件">
+            <svg class="ic"><use href="#i-file" xlink:href="#i-file"></use></svg>
+          </button>
+          <button class="icon-btn" id="micBtn" title="录制语音" aria-label="录制语音">
+            <svg class="ic"><use href="#i-mic" xlink:href="#i-mic"></use></svg>
+          </button>
+          <button class="icon-btn" id="cardBtn" title="发送个人名片" aria-label="发送个人名片">
+            <svg class="ic"><use href="#i-card" xlink:href="#i-card"></use></svg>
+          </button>
+          <button class="icon-btn" id="historyBtn" title="聊天记录" aria-label="聊天记录">
+            <svg class="ic"><use href="#i-clock" xlink:href="#i-clock"></use></svg>
+          </button>
+          <button class="send-btn" id="sendBtn" title="发送" aria-label="发送" disabled>
+            <svg class="ic"><use href="#i-send" xlink:href="#i-send"></use></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="multi-bar" id="multiBar" hidden>
+      <span class="multi-count" id="multiCount">已选 0 条</span>
+      <button class="btn btn-sm" id="multiForward">转发</button>
+      <button class="btn btn-sm" id="multiRevoke">撤回</button>
+      <button class="btn btn-sm btn-danger" id="multiDelete">删除</button>
+      <button class="btn btn-sm btn-ghost" id="multiCancel">取消</button>
+    </div>
+
+    <div class="chat-empty" id="chatEmpty">
+      <svg class="empty-art" viewBox="0 0 120 92" aria-hidden="true">
+        <rect x="12" y="14" width="72" height="48" rx="12"/>
+        <path d="M30 62v14l16-14"/>
+        <rect x="62" y="40" width="46" height="30" rx="9" fill="var(--bg)"/>
+        <path d="M74 55h22M74 62h14"/>
+      </svg>
+      <h3>选择左侧会话开始聊天</h3>
+      <p>或者点击左上角的 + 发起新的对话</p>
+    </div>
+  </main>
+
+  <aside class="aside is-hidden" id="aside">
+    <div class="aside-body" id="asideBody"></div>
+  </aside>
+
+  <!-- 独立页面（记录 / 朋友圈 / 邮箱）渲染在这里，走真实路由 -->
+  <div class="page-host" id="pageHost" hidden></div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="menuRoot"></div>
+<div id="viewerRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="imgInput" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden>
+<input type="file" id="fileInput" multiple hidden>
+
+<script src="/app.js"></script>
+</body>
+</html>

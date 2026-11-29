@@ -1,0 +1,181 @@
+/* ------------------------------ 群分享 / 二维码 / 名片 ------------------------------ */
+
+/* 群资料保持原来的简洁布局，只在右侧放一个小的二维码分享按钮 */
+.group-profile .grow { min-width: 0; }
+.group-profile .profile-name,
+.group-profile .profile-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-share-btn { flex: none; margin-left: 6px; color: var(--text-2); }
+.group-share-btn .ic { width: 18px; height: 18px; }
+.group-share-btn:hover { background: var(--hover); color: var(--text); }
+/* 群头像按钮尺寸和群资料里的 56px 头像一致，交互沿用标准头像编辑样式 */
+.group-avatar-btn { width: 56px; height: 56px; }
+
+/* 群资料里的开关行和下拉行统一高度 / 分隔线，避免高低不齐 */
+.aside .settings-row {
+  min-height: 36px; margin-bottom: 0; padding: 0 2px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.aside .settings-row:last-child { border-bottom: 0; }
+.aside .settings-row .grow { font-size: 12.5px; color: var(--text-2); }
+.settings-row, .switch, .switch * { -webkit-tap-highlight-color: transparent; }
+
+/* 二维码弹窗 */
+.qr-modal .modal-body { padding: 12px 18px 18px; }
+.qr-body { display: flex; flex-direction: column; gap: 12px; }
+.qr-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft);
+}
+.qr-card .av { flex: none; }
+.qr-card-main { flex: 1; min-width: 0; }
+.qr-card-name {
+  font-size: 14px; font-weight: 600; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.qr-card-sub {
+  display: flex; align-items: center; gap: 2px; margin-top: 2px;
+  font: 11.5px var(--mono); color: var(--muted);
+}
+.qr-canvas-wrap { display: flex; justify-content: center; padding: 4px 0; }
+.qr-canvas {
+  width: 260px; height: 260px; max-width: 100%;
+  border-radius: 10px; background: #fff;
+}
+.qr-hint { text-align: center; font-size: 12px; color: var(--muted); }
+.qr-actions { display: flex; justify-content: space-around; margin-top: 2px; }
+.qr-action {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 6px 10px; border: 0; border-radius: 10px; background: none;
+  color: var(--text-2); font-size: 11px; cursor: pointer;
+}
+.qr-action .ic { width: 20px; height: 20px; }
+.qr-action:hover { background: var(--hover); color: var(--brand-text); }
+
+/* 扫码加入群聊 */
+.join-page {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 28px 20px 60px;
+}
+.join-card { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.join-name { font-size: 18px; font-weight: 650; color: var(--text); }
+.join-sub { font: 12px var(--mono); color: var(--muted); }
+.join-tip { font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.7; }
+.join-btn { min-width: 180px; }
+
+/* 名片选择 */
+.card-picker { display: flex; flex-direction: column; gap: 8px; }
+.card-search {
+  width: 100%; height: 38px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text); outline: 0; font-size: 13.5px;
+}
+.card-search:focus { border-color: var(--brand); }
+
+/* 分享名片到会话：多选列表 */
+.card-share { display: flex; flex-direction: column; gap: 8px; }
+.card-pick {
+  flex: none; width: 18px; height: 18px; margin-left: 10px;
+  border: 1px solid var(--line); border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; line-height: 1; color: #fff;
+  transition: background 0.14s, border-color 0.14s;
+}
+.card-pick.is-on { background: var(--brand); border-color: var(--brand); }
+
+/* 名片气泡里的快捷加好友 */
+.contact-card-add {
+  flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: var(--brand); color: #fff; font-size: 11.5px; cursor: pointer;
+}
+.contact-card-add:disabled { opacity: 0.65; }
+.msg.mine .contact-card-add { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+@media (max-width: 560px) {
+  .qr-canvas { width: 220px; height: 220px; }
+  .qr-actions { gap: 2px; }
+  .qr-action { padding: 6px 8px; }
+  /* 底部四个 tab 在窄屏可横向滑动，不会挤成一团 */
+  .sticker-bar { overflow-x: auto; }
+  .sticker-tab { flex: none; }
+}
+
+@media (max-width: 340px) {
+  .group-share-btn { padding: 0 8px; }
+  /* 极窄屏：输入框工具条多了一个名片按钮，收起聊天记录入口避免挤出屏幕 */
+  #historyBtn { display: none; }
+  .composer-tools .icon-btn { width: 27px; height: 27px; }
+}
+
+/* -------------------------------- 在线状态 -------------------------------- */
+.status-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 38px;
+  margin: 10px 0 4px; padding: 0 10px;
+  border: 1px dashed var(--line); border-radius: 10px;
+  background: var(--bg-soft); color: var(--text-2);
+  font-size: 12.5px; cursor: pointer; overflow: hidden;
+}
+.status-row:hover { border-color: var(--brand); color: var(--brand-text); }
+.status-row-emoji { flex: none; font-size: 16px; }
+.status-row-text { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-row .ic { width: 14px; height: 14px; color: var(--muted); }
+
+.status-picker { display: flex; flex-direction: column; gap: 12px; }
+.status-preview {
+  display: flex; align-items: center; gap: 10px; padding: 14px;
+  border-radius: 12px; background: linear-gradient(135deg, var(--brand-soft), transparent 80%);
+}
+.status-preview .big { font-size: 30px; line-height: 1; }
+.status-preview-text { font-size: 14px; font-weight: 600; color: var(--text); }
+.status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 250px; overflow-y: auto; }
+.status-item {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--panel); color: var(--text-2); font-size: 12.5px; cursor: pointer; overflow: hidden;
+}
+.status-item:hover { border-color: var(--brand-soft-2); }
+.status-item.is-on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-text); }
+.status-item-emoji { flex: none; font-size: 16px; }
+.status-item span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+.status-custom { display: flex; flex-direction: column; gap: 12px; }
+.status-custom-preview {
+  display: flex; align-items: center; gap: 10px; padding: 14px;
+  border-radius: 12px; background: var(--bg-soft);
+}
+.status-custom-emoji {
+  flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; font-size: 34px; line-height: 1; cursor: pointer;
+}
+.status-custom-input {
+  flex: 1; min-width: 0; height: 38px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--panel); color: var(--text); font-size: 13.5px; outline: 0;
+}
+.status-custom-input:focus { border-color: var(--brand); }
+.status-emoji-grid {
+  display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
+  max-height: 190px; overflow-y: auto;
+}
+.status-emoji {
+  height: 34px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; font-size: 20px; cursor: pointer;
+}
+.status-emoji:hover { background: var(--hover); }
+.status-emoji.is-on { background: var(--brand-soft); }
+
+.user-card-statusline {
+  margin-top: 3px; display: inline-flex; align-items: center;
+  padding: 1px 8px; border-radius: 999px;
+  background: var(--brand-soft); color: var(--brand-text); font-size: 11.5px;
+}
+.profile-status-pill {
+  display: inline-flex; align-items: center; margin-top: 6px;
+  padding: 2px 9px; border-radius: 999px;
+  background: var(--brand-soft); color: var(--brand-text); font-size: 11.5px;
+}
+
+@media (max-width: 560px) {
+  .status-grid { grid-template-columns: repeat(2, 1fr); }
+  .status-emoji-grid { grid-template-columns: repeat(7, 1fr); }
+}

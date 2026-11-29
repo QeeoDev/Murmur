@@ -1,0 +1,76 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // ─────────────────────────────────────────────────────────────
+  // 部署模板：标了「改成你的」的地方换成自己的值。
+  // 想保留真实配置：复制为 wrangler.local.jsonc（已在 .gitignore 里），
+  // deploy / 远程命令会自动优先使用它。
+  // ─────────────────────────────────────────────────────────────
+  "name": "murmur",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    // 关掉 .html → 无后缀 的自动重定向，/admin 才能直接取到 admin.html
+    "html_handling": "none",
+    // 所有请求先过 Worker，安全头与鉴权不会被静态层绕过
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "murmur", // 改成你的：D1 数据库名
+      "database_id": "00000000-0000-0000-0000-000000000000" // 改成你的：D1 Database ID
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "murmur-media" // 改成你的：R2 桶名
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CHAT_ROOM",
+        "class_name": "ChatRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ChatRoom"]
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  // 改成你的：站点域名。Custom Domain 会自动创建橙云 DNS 记录与证书。
+  "routes": [
+    {
+      "pattern": "murmur.example.com",
+      "custom_domain": true
+    }
+  ],
+  "triggers": {
+    // 清理限流记录、过期邀请码、7 天前的孤儿媒体
+    "crons": ["*/17 * * * *"]
+  },
+  "vars": {
+    "SITE_URL": "https://murmur.example.com",
+    "BRAND": "Murmur",
+    // 收信域名（需要在 Cloudflare Email Routing 里给该子域加 MX，并给每个地址建 literal 规则）
+    "MAIL_DOMAIN": "mail.example.com",
+    "CF_ZONE_ID": "",
+    "WORKER_NAME": "murmur",
+    // 可选配额：每用户 R2 媒体 / 邮件附件（MB），全站每日发信上限
+    "USER_MEDIA_QUOTA_MB": "1024",
+    "USER_MAIL_QUOTA_MB": "500",
+    "GLOBAL_MAIL_DAILY_LIMIT": "280"
+  }
+}

@@ -1,0 +1,135 @@
+/* ------------------------- 搜索 / 创建群聊 / 通用小组件 ------------------------- */
+
+/* 搜索弹层 */
+.modal.search-modal { max-width: 520px; }
+.search-tabs { display: flex; flex-wrap: wrap; margin-bottom: 12px; }
+.search-tab {
+  height: 32px; padding: 0 16px; margin: 0 8px 6px 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  color: var(--text-2); font-size: 13px;
+}
+.search-tab:hover { border-color: var(--brand); color: var(--brand-text); }
+.search-tab.is-on {
+  border-color: var(--brand); background: var(--brand-soft);
+  color: var(--brand-text); font-weight: 600;
+}
+.search-input {
+  display: flex; align-items: center; height: 40px; padding: 0 8px 0 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.search-input:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.search-input .ic { width: 16px; height: 16px; margin-right: 8px; color: var(--muted); flex: none; }
+.search-input input {
+  flex: 1; min-width: 0; height: 36px; border: 0; outline: none;
+  background: transparent; font-size: 14px; color: var(--text);
+}
+.search-input input::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-soft); color: var(--muted); cursor: pointer;
+}
+.search-clear .ic { width: 12px; height: 12px; margin: 0; }
+.search-clear:hover { color: var(--text); }
+.search-results { margin-top: 10px; max-height: 48vh; overflow-y: auto; }
+.search-row {
+  display: flex; align-items: center; width: 100%;
+  padding: 9px 6px; border-radius: 10px; cursor: pointer;
+}
+.search-row:hover { background: var(--hover); }
+.search-row .av { flex: none; margin-right: 10px; }
+.search-row-main { flex: 1; min-width: 0; }
+.search-row-name {
+  font-size: 14px; font-weight: 550; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.search-row-sub {
+  margin-top: 2px; color: var(--muted); font-size: 11.5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.search-row .btn { flex: none; margin-left: 10px; }
+.search-hint { padding: 26px 8px; text-align: center; color: var(--muted); font-size: 12.5px; }
+
+/* 选择器样式的下拉：宽度跟锚点一致，选中项带底色 + 右侧对勾（对齐 QQ） */
+.pop-menu.is-select { padding: 6px; border-radius: 12px; }
+.pop-menu.is-select .pop-item {
+  height: 36px; padding: 0 10px; border-radius: 7px; font-size: 13.5px;
+}
+.pop-menu.is-select .pop-item.is-checked { background: var(--hover); }
+.pop-menu.is-select .pop-item.is-checked .ic { margin-left: auto; color: var(--text-2); }
+.pop-menu.is-select .pop-item > span { flex: 1; min-width: 0; text-align: left; }
+.pop-menu.is-select .pop-item:hover { background: var(--hover); }
+
+/* 好友申请卡片：从「一个行 + 两个大按钮」改成轻卡片 */
+.result.is-request {
+  margin-bottom: 8px; padding: 10px 10px 10px 8px;
+  border: 1px solid var(--line-soft); border-radius: 12px; background: var(--panel);
+}
+.result.is-request:hover { background: var(--panel); border-color: var(--brand-soft-2); }
+.result.is-request .result-sub { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.result.is-request .btn { flex: none; min-width: 56px; margin-left: 6px; }
+.result.is-request .btn-primary { box-shadow: 0 2px 8px -4px rgba(77, 107, 254, 0.6); }
+
+/* 创建群聊：左选人，右侧是已选与提示 */
+.modal.cgrp-modal { max-width: 720px; }
+.cgrp { display: grid; grid-template-columns: 300px 1fr; gap: 16px; min-height: 360px; }
+.cgrp-left {
+  display: flex; flex-direction: column; min-width: 0;
+  padding-right: 14px; border-right: 1px solid var(--line-soft);
+}
+.cgrp-search {
+  height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--panel); font-size: 13px; outline: none;
+}
+.cgrp-search:focus { border-color: var(--brand); }
+.cgrp-sec { margin: 12px 0 6px; color: var(--muted); font-size: 12px; }
+.cgrp-list { flex: 1; min-height: 0; max-height: 44vh; overflow-y: auto; }
+.cgrp-row {
+  display: flex; align-items: center; width: 100%; padding: 7px 6px;
+  border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer;
+}
+.cgrp-row:hover { background: var(--hover); }
+.cgrp-row.is-on { background: var(--brand-soft); }
+.cgrp-check {
+  position: relative; flex: none; width: 16px; height: 16px; margin-right: 8px;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--panel);
+}
+.cgrp-check.is-on { border-color: var(--brand); background: var(--brand); }
+.cgrp-check.is-on::after {
+  content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.cgrp-row .av { flex: none; margin-right: 8px; }
+.cgrp-main { min-width: 0; }
+.cgrp-name {
+  font-size: 13px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cgrp-sub { font-size: 11px; color: var(--muted); }
+.cgrp-right { display: flex; flex-direction: column; min-width: 0; }
+.cgrp-title { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.cgrp-picked { flex: 1; min-height: 0; overflow-y: auto; }
+.cgrp-auto-name {
+  padding: 8px 10px; border-radius: 9px; background: var(--brand-soft);
+  color: var(--brand-text); font-size: 12px;
+}
+.cgrp-chips { display: flex; flex-wrap: wrap; margin-top: 10px; }
+.cgrp-chip {
+  display: inline-flex; align-items: center; height: 28px; margin: 0 8px 8px 0;
+  padding: 0 6px 0 4px; border-radius: 999px; background: var(--bg-soft); font-size: 12px;
+}
+.cgrp-chip .av { margin-right: 6px; }
+.cgrp-chip-x {
+  width: 18px; height: 18px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); font-size: 13px; line-height: 16px; cursor: pointer;
+}
+.cgrp-chip-x:hover { background: var(--hover); color: var(--text); }
+.cgrp-empty { padding: 16px 4px; color: var(--muted); font-size: 12px; }
+.cgrp-hint { margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+
+@media (max-width: 720px) {
+  .cgrp { grid-template-columns: 1fr; min-height: 0; }
+  .cgrp-left { padding-right: 0; border-right: 0; }
+  .cgrp-right { display: none; }
+}

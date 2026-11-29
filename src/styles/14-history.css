@@ -1,0 +1,78 @@
+/* ------------------------------ 聊天记录 ------------------------------- */
+
+.modal.hist-modal { max-width: 640px; }
+.hist { display: flex; flex-direction: column; min-height: 0; }
+
+.hist-search {
+  display: flex; align-items: center; flex: none; height: 38px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+}
+.hist-search .ic { width: 16px; height: 16px; margin-right: 8px; color: var(--muted); flex: none; }
+.hist-search input {
+  flex: 1; min-width: 0; height: 34px; border: 0; outline: none; background: transparent;
+  font-size: 13.5px; color: var(--text);
+}
+.hist-reset {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted);
+}
+.hist-reset:hover { background: var(--hover); color: var(--text); }
+.hist-reset .ic { width: 14px; height: 14px; margin: 0; }
+
+.hist-tabs {
+  display: flex; align-items: center; flex: none; margin: 10px 0 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.hist-tab {
+  position: relative; height: 32px; padding: 0 12px; border: 0; background: transparent;
+  color: var(--text-2); font-size: 13px;
+}
+.hist-tab:hover { color: var(--text); }
+.hist-tab.is-on { color: var(--brand-text); font-weight: 600; }
+.hist-tab.is-on::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px;
+  border-radius: 2px; background: var(--brand);
+}
+
+.hist-scroll { flex: 1; min-height: 0; max-height: 54vh; overflow-y: auto; padding: 2px 2px 6px; }
+.hist-day { padding: 10px 4px 4px; color: var(--muted); font-size: 11.5px; }
+
+.hist-item {
+  display: flex; width: 100%; padding: 8px 4px; border: 0; border-radius: 10px;
+  background: transparent; text-align: left;
+}
+.hist-item:hover { background: var(--hover); }
+.hist-item .av { flex: none; margin-right: 10px; }
+.hist-main { flex: 1; min-width: 0; }
+.hist-head { display: flex; align-items: baseline; margin-bottom: 3px; }
+.hist-name { margin-right: 8px; color: var(--text-2); font-size: 12.5px; }
+.hist-time { color: var(--muted); font-size: 11px; }
+
+.hist-body { min-width: 0; }
+.hist-text {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  color: var(--text); font-size: 13px; line-height: 1.65; word-break: break-word; white-space: pre-wrap;
+}
+.hist-text.is-muted { color: var(--muted); }
+.hist-thumbs { display: flex; flex-wrap: wrap; margin: 2px 0 6px; }
+.hist-thumb {
+  width: 84px; height: 84px; margin: 0 6px 6px 0; border-radius: 8px;
+  object-fit: cover; background: var(--bg-soft); cursor: zoom-in;
+}
+.hist-sticker { max-width: 96px; max-height: 96px; margin-bottom: 4px; border-radius: 8px; cursor: zoom-in; }
+.hist-sticker-emoji { font-size: 40px; line-height: 1.2; }
+.hist-file {
+  display: inline-flex; align-items: center; max-width: 100%; margin-bottom: 4px;
+  padding: 4px 10px; border-radius: 8px; background: var(--bg-soft); font-size: 12.5px;
+}
+.hist-file .ic { width: 15px; height: 15px; margin-right: 6px; color: var(--muted); flex: none; }
+.hist-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-hint { padding: 26px 8px; text-align: center; color: var(--muted); font-size: 12.5px; }
+.hist-more { width: 100%; margin-top: 6px; }
+
+@media (max-width: 680px) {
+  .modal.hist-modal { max-width: 100%; }
+  .hist-scroll { max-height: 58vh; }
+  .hist-thumb { width: 68px; height: 68px; }
+}

@@ -1,0 +1,122 @@
+/* --------------------------- 新组件的响应式补丁 --------------------------- */
+/* 放在最后，专门收口近期新增的弹层/面板在手机、平板、超宽屏上的表现 */
+
+/* 表情面板：窄屏按屏宽收缩，格子变小，避免超出可视区 */
+@media (max-width: 560px) {
+  /* 面板是相对输入框定位的，用 left/right 撑满输入框宽度就不会超出屏幕 */
+  .sticker-pop {
+    left: 0; right: 0; width: auto; max-width: none;
+    bottom: 54px; padding: 8px 8px 6px;
+  }
+  .sticker-grid { grid-template-columns: repeat(5, 1fr); gap: 4px; max-height: 44vh; }
+  .sticker-emoji, .sticker-tile { height: 54px; font-size: 26px; }
+  .sticker-tile img { max-width: 50px; max-height: 50px; }
+  .sticker-tab { padding: 0 8px; font-size: 11.5px; }
+  .sticker-tab .ic { width: 15px; height: 15px; margin-right: 4px; }
+}
+
+/* 聊天记录：手机上基本整屏，缩略图横滑 */
+@media (max-width: 680px) {
+  .modal.hist-modal { max-width: 100%; }
+  .hist-scroll { max-height: 54vh; }
+  .hist-thumbs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .hist-thumb { flex: none; width: 72px; height: 72px; }
+  .hist-tabs { overflow-x: auto; }
+  .hist-tab { flex: none; padding: 0 10px; white-space: nowrap; }
+}
+
+/* 设置卡片：小屏收紧留白，按钮换行不挤压文字 */
+@media (max-width: 560px) {
+  .settings-sec { padding: 12px 12px 10px; }
+  .settings-sec-desc { margin-top: -6px; }
+  .sec-row { flex-wrap: wrap; }
+  .sec-row .btn { margin-top: 8px; }
+  .settings-actions { flex-wrap: wrap; }
+}
+
+/* 邮箱：搜索栏与标题行在窄屏收紧 */
+@media (max-width: 980px) {
+  .mbx-searchbar { padding: 10px 10px 0; }
+  .mbx-lhead { padding: 8px 10px 6px; gap: 6px; }
+}
+@media (max-width: 760px) {
+  .mbx-back span { display: none; }
+  /* 手机上列表占满（正文打开时再用整屏覆盖），不再按百分比分栏 */
+  .mbx-list { width: auto; flex: 1; }
+  .mbx-toolbar { padding: 0 6px 6px; }
+  .mbx-tbtn { padding: 0 7px; }
+}
+
+/* 触屏设备：没有 hover，点击区域做大一点 */
+@media (pointer: coarse) {
+  .quote { padding: 6px 9px; }
+  .msg.is-revoked .revoked-pill { padding: 5px 12px; }
+  .sticker-tab { height: 34px; }
+  /* 触屏没有 hover：换封面按钮常显 */
+  .mmx-cover-edit { opacity: 1; }
+}
+
+/* 大屏：阅读更舒展，表情面板可以再大一点 */
+@media (min-width: 1600px) {
+  .msg-main { max-width: 60%; }
+  .sticker-pop { width: 508px; }
+  .sticker-grid { max-height: 392px; }
+  .modal.hist-modal { max-width: 720px; }
+}
+
+/* ------------------------------ 手机端收口 ------------------------------ */
+@media (max-width: 760px) {
+  /* 软键盘弹出时页面高度会变：跟着 visualViewport 调整，输入框不会被挡住 */
+  .app { bottom: auto; height: var(--app-h, 100%); }
+  /* iOS 上输入框字号小于 16px 会触发自动放大页面 */
+  .composer-input, .search-box input, .notepage-text,
+  .notepage-title, .notepage-summary, .field input, .field select, .field textarea { font-size: 16px; }
+  /* 进入会话后让聊天区占满整屏，返回按钮回到列表 */
+  body.chat-open .rail { display: none; }
+  .composer-tools .icon-btn { width: 30px; height: 30px; margin-right: 0; }
+  .composer-tools .icon-btn .ic { width: 17px; height: 17px; }
+  .composer-box { padding: 5px 6px 5px; }
+  .record-hint { display: none; }
+  .record-bar { gap: 8px; padding: 7px 8px; }
+  .aside { width: 100%; }
+  /* 手机上「回到底部」压得更贴边，「回到顶部」贴着头部下方，margin 必须清掉 */
+  .scroll-bottom { margin: -48px 14px 12px 0; width: 50px; height: 32px; }
+  .scroll-top { top: 64px; right: 14px; width: 48px; height: 32px; margin: 0; }
+  .sticker-pop { max-height: 64vh; }
+  .voice-wave { min-width: 70px; }
+  .notepage { padding: 16px 14px 32px; }
+  .page-head .panel-title { font-size: 15px; }
+}
+@media (max-width: 400px) {
+  /* 极窄屏先收起图片发送方式的箭头，保证发送键不被挤出去 */
+  .split-caret { display: none; }
+  .msg-main { max-width: 84%; }
+  .bubble.voice.has-audio { min-width: 150px; }
+}
+
+/* 极窄屏（240–340px）：记录页分类栏横过来置顶，标题/时间不再被挤没 */
+@media (max-width: 340px) {
+  .arc { flex-direction: column; }
+  .arc-nav {
+    width: auto; flex: none; flex-direction: row; align-items: center; gap: 2px;
+    padding: 6px; border-right: 0; border-bottom: 1px solid var(--line);
+    overflow-x: auto; overflow-y: hidden;
+  }
+  .arc-tab { flex: none; width: 32px; height: 30px; margin-bottom: 0; }
+  .arc-nav-foot { margin-top: 0; padding-top: 0; margin-left: auto; flex: none; }
+  .arc-newnote { width: 32px; height: 30px; }
+  .arc-thumb { width: 40px; height: 40px; }
+  .arc-item { gap: 6px 8px; padding: 8px 4px; }
+  .arc-time { font-size: 10.5px; }
+  /* 页面标题旁不再放副标题，邮箱账号只留头像，避免标题被挤成两个字 */
+  .page-head .panel-sub { display: none; }
+  .mbx-account { max-width: 58px; }
+  .mbx-account-text { display: none; }
+}
+/* 触屏：去掉双击缩放带来的延迟，点按更跟手 */
+@media (pointer: coarse) {
+  button, .rail-tab, .conv, .hist-item, .arc-item, .sticker-tile, .sticker-emoji,
+  .voice-play, .voice-wave, .composer-media-x { touch-action: manipulation; }
+  /* 长按消息只弹应用内菜单，不要系统「复制 / 全选」原生菜单 */
+  .msg .bubble, .msg .bubble * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}

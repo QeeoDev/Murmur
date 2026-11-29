@@ -1,0 +1,36 @@
+/* Murmur · 管理后台补充样式（基础令牌与控件沿用 style.css） */
+
+.admin-body { background: var(--bg-list); }
+.admin-inner { animation: none; }
+
+.admin-form { display: flex; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+.admin-form .field { margin: 0 10px 0 0; min-width: 160px; }
+.admin-form .field input { height: 36px; }
+.admin-form .btn { margin-bottom: 12px; }
+
+.q-input {
+  width: 220px; height: 34px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--panel); font-size: 13px; outline: none;
+}
+.q-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+
+.user-cell { display: flex; align-items: center; }
+.user-cell .av { width: 28px; height: 28px; border-radius: 8px; font-size: 12px; margin-right: 8px; }
+.user-cell .who { min-width: 0; }
+.user-cell .who b { font-weight: 550; }
+.user-cell .who span { display: block; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+.state-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--ok); }
+.state-dot.off { background: var(--muted); }
+.state-dot.bad { background: var(--danger); }
+
+.invite-code-cell { font-family: var(--mono); font-weight: 600; letter-spacing: 1px; }
+.empty-row { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 12.5px; }
+
+.code-hint {
+  margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+  background: var(--brand-soft); color: var(--brand-text);
+  font-size: 12px; line-height: 1.7; word-break: break-all;
+}
+.code-hint code { font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 1px; }

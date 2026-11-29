@@ -1,0 +1,31 @@
+node_modules/
+.env
+.dev.vars
+.wrangler/
+dist/
+*.log
+*.err
+.DS_Store
+.workbuddy/
+.playwright-cli/
+shot-*.png
+check-*.png
+
+# 私有部署配置（真实域名 / 数据库 ID），不入库
+wrangler.local.jsonc
+wrangler.deploy.jsonc
+
+# 本地临时产物
+exports/
+.screenshots/
+.uploads/
+docs/.tmp/
+
+# 内部部署记录 / 规划文档（含真实域名与部署信息），不入库
+docs/PLAN.md
+docs/DEPLOY-VERIFY.md
+
+# 只在本地跑的线上验证脚本（含生产地址 / 测试账号），不随开源发布
+scripts/verify-*.mjs
+scripts/verify-*.png
+scripts/e2e-*.mjs

@@ -1,0 +1,279 @@
+/* ======================= 视频气泡 / 播放器 / 文件预览与编辑器 ======================= */
+
+/* -------------------------------- 视频气泡 -------------------------------- */
+.video-bubble { padding: 6px; }
+.vb {
+  position: relative; display: block; width: 320px; max-width: 100%;
+  padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+  background: #0b0c0e; line-height: 0; cursor: pointer;
+}
+.vb-frame {
+  display: block; width: 100%; max-height: 360px; object-fit: cover;
+  border-radius: 10px; background: #000; pointer-events: none;
+}
+.vb-play {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 52px; height: 52px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.42); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: background 0.16s, transform 0.16s;
+}
+.vb-play .ic { width: 22px; height: 22px; margin-left: 2px; }
+.vb:hover .vb-play { background: rgba(0, 0, 0, 0.6); transform: translate(-50%, -50%) scale(1.05); }
+.vb-dur {
+  position: absolute; right: 8px; bottom: 8px; padding: 1px 7px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58); color: #fff;
+  font: 11.5px/1.7 var(--mono); letter-spacing: 0.2px;
+}
+.vb-tag {
+  position: absolute; left: 8px; top: 8px; padding: 1px 7px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 11px;
+}
+
+/* -------------------------------- 视频播放器 ------------------------------- */
+.vp {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000;
+  display: flex; flex-direction: column; background: #000; color: #fff;
+  animation: viewer-in 0.16s ease-out;
+}
+.vp-stage {
+  position: relative; flex: 1; min-height: 0;
+  display: flex; align-items: center; justify-content: center; background: #000;
+}
+.vp-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.vp-bigplay {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 66px; height: 66px; padding: 0; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(20, 22, 26, 0.56); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  transition: opacity 0.18s, transform 0.18s;
+}
+.vp-bigplay .ic { width: 30px; height: 30px; margin-left: 3px; }
+.vp-bigplay.is-hidden { opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(0.92); }
+.vp-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 14px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+  transition: opacity 0.2s ease;
+}
+.vp-name {
+  flex: 1; min-width: 0; font-size: 13.5px; color: #fff;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vp-close {
+  width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.vp-close:hover { background: rgba(255, 255, 255, 0.24); }
+.vp-close .ic { width: 18px; height: 18px; }
+.vp-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  padding: 4px 12px calc(8px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.74));
+  transition: opacity 0.2s ease;
+}
+.vp-seekwrap { position: relative; height: 26px; display: flex; align-items: center; }
+.vp-buffer {
+  position: absolute; left: 0; top: 50%; margin-top: -1.5px; height: 3px; width: 0;
+  border-radius: 2px; background: rgba(255, 255, 255, 0.3); pointer-events: none;
+  transform-origin: left center; will-change: transform;
+}
+/* 缓冲中的转圈：网络慢时告诉用户还在加载，而不是画面冻住 */
+.vp-spin {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto;
+  width: 34px; height: 34px; border-radius: 50%; pointer-events: none;
+  border: 3px solid rgba(255, 255, 255, 0.22); border-top-color: #fff;
+  opacity: 0; transition: opacity 0.15s;
+}
+.vp-spin.is-on { opacity: 1; animation: vp-spin 0.8s linear infinite; }
+@keyframes vp-spin { to { transform: rotate(360deg); } }
+.vp-seek {
+  position: relative; width: 100%; height: 26px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer;
+}
+.vp-seek::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.32); }
+.vp-seek::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.vp-seek::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.32); }
+.vp-seek::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
+.vp-row { display: flex; align-items: center; gap: 2px; }
+.vp-btn {
+  height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: transparent; color: #fff; font-size: 12.5px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.vp-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.vp-btn .ic { width: 18px; height: 18px; }
+.vp-speed { font-variant-numeric: tabular-nums; letter-spacing: 0.2px; min-width: 40px; }
+.vp-time { margin-left: 4px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.85); }
+.vp-grow { flex: 1; }
+.vp.is-idle .vp-top, .vp.is-idle .vp-bar { opacity: 0; }
+
+/* ------------------------------ 无预览 / 加载 ----------------------------- */
+.fv-simple {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: rgba(8, 9, 11, 0.86);
+  animation: viewer-in 0.16s ease-out;
+}
+.fv-card {
+  width: 100%; max-width: 360px; padding: 22px 20px; border-radius: 16px;
+  background: var(--panel); color: var(--text); text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+.fv-card-icon {
+  width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 14px;
+  background: var(--brand-soft); color: var(--brand-text);
+  display: flex; align-items: center; justify-content: center;
+}
+.fv-card-icon .ic { width: 26px; height: 26px; }
+.fv-card-name { font-size: 15px; font-weight: 600; word-break: break-all; }
+.fv-card-meta { margin-top: 6px; font-size: 12px; color: var(--muted); word-break: break-all; }
+.fv-card-tip { margin-top: 10px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); }
+.fv-card-ops { margin-top: 16px; display: flex; gap: 8px; justify-content: center; }
+
+/* -------------------------------- 文本编辑器 ------------------------------- */
+.fe {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000;
+  display: flex; flex-direction: column; background: var(--panel); color: var(--text);
+  animation: viewer-in 0.16s ease-out;
+}
+.fe-head {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 52px;
+  padding: 0 10px 0 4px; border-bottom: 1px solid var(--line);
+}
+.fe-back { flex: none; }
+.fe-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.fe-title b {
+  font-size: 13.5px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fe-sub {
+  font-size: 11px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fe-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+.fe-find {
+  flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 10px; border-bottom: 1px solid var(--line-soft); background: var(--bg-soft);
+}
+.fe-find-in, .fe-replace-in {
+  flex: 1 1 110px; min-width: 90px; height: 30px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+  color: var(--text); font-size: 12.5px; outline: 0;
+}
+.fe-find-in:focus, .fe-replace-in:focus { border-color: var(--brand); }
+.fe-find-count { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.fe-mini {
+  height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--text-2); font-size: 12px; cursor: pointer;
+}
+.fe-mini:hover { border-color: var(--brand); color: var(--brand-text); }
+.fe-main { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; background: var(--bg); }
+.fe-gutter {
+  flex: none; margin: 0; padding: 10px 6px 60px 10px; overflow: hidden;
+  text-align: right; white-space: pre;
+  font: 13px/1.55 var(--mono); color: var(--muted);
+  background: var(--bg-soft); border-right: 1px solid var(--line-soft);
+  -webkit-user-select: none; user-select: none;
+}
+/* 代码区：高亮层在下、透明文字的 textarea 在上，滚动时同步位移 */
+.fe-codewrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.fe-hl {
+  position: absolute; top: 0; left: 0; margin: 0; padding: 10px 12px;
+  border: 0; background: transparent; white-space: pre; overflow: hidden;
+  font: 13px/1.55 var(--mono); color: var(--text); tab-size: 2;
+  pointer-events: none; will-change: transform;
+}
+.fe-hl-code { font: inherit; }
+.fe-code {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  margin: 0; padding: 10px 12px 60px; border: 0; outline: 0; resize: none;
+  background: transparent; color: var(--text);
+  font: 13px/1.55 var(--mono); white-space: pre; overflow: auto; tab-size: 2;
+}
+/* 有高亮时 textarea 只保留光标和选区，文字由下面的高亮层负责显示 */
+.fe-codewrap.has-hl .fe-code { color: transparent; caret-color: var(--text); }
+.fe-codewrap.no-hl .fe-hl { display: none; }
+/* 只读模式：文字可以直接选中复制 */
+.fe:not(.is-editing) .fe-code { cursor: text; }
+
+/* 语法高亮配色（黑白为底，只给语法元素上色） */
+:root {
+  --hl-com: #8b93a1;
+  --hl-str: #0a7d4f;
+  --hl-num: #a8541a;
+  --hl-kw: #7a45d8;
+  --hl-type: #0b6e8f;
+  --hl-fn: #2158c9;
+}
+html[data-theme="dark"] {
+  --hl-com: #6b7280;
+  --hl-str: #6ee7b7;
+  --hl-num: #f0b866;
+  --hl-kw: #c4a2fd;
+  --hl-type: #7dd3fc;
+  --hl-fn: #93c5fd;
+}
+.hl-comment { color: var(--hl-com); font-style: italic; }
+.hl-string { color: var(--hl-str); }
+.hl-number { color: var(--hl-num); }
+.hl-keyword { color: var(--hl-kw); }
+.hl-type { color: var(--hl-type); }
+.hl-func { color: var(--hl-fn); }
+.fe-outline {
+  flex: none; width: 214px; padding: 6px; overflow-y: auto;
+  border-left: 1px solid var(--line); background: var(--panel); display: none;
+}
+.fe.show-outline .fe-outline { display: block; }
+.fe-outline-head { padding: 6px 8px; font-size: 11.5px; color: var(--muted); }
+.fe-outline-item {
+  display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--text-2); cursor: pointer;
+  font: 12px/1.5 var(--mono); text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fe-outline-item:hover { background: var(--hover); color: var(--text); }
+.fe-outline-empty { padding: 10px 8px; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+.fe-foot {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 30px;
+  padding: 0 12px; border-top: 1px solid var(--line);
+  font-size: 11.5px; color: var(--muted);
+}
+.fe-hint { margin-left: auto; opacity: 0.85; }
+.fe-stats { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------ 文件消息卡片 ------------------------------ */
+/* 文件卡片本身是点击区，说明文字由 .bubble-caption 另起一行显示 */
+.file-card .file-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .vb { width: 100%; min-width: 200px; }
+  .vb-play { width: 46px; height: 46px; }
+  .vp-top { height: 54px; padding: 0 10px; }
+  .vp-name { font-size: 12.5px; }
+  .vp-btn { min-width: 30px; height: 30px; padding: 0 6px; }
+  .vp-time { font-size: 11px; }
+  .fe-head { height: 50px; gap: 4px; padding: 0 6px; }
+  .fe-title b { font-size: 12.5px; }
+  .fe-actions { gap: 2px; }
+  .fe-actions .btn { height: 28px; padding: 0 8px; font-size: 12px; }
+  .fe-actions .icon-btn { width: 30px; height: 30px; }
+  .fe-hint { display: none; }
+  .fe-find { gap: 4px; padding: 6px; }
+  .fe-find-in, .fe-replace-in { flex: 1 1 80px; min-width: 70px; height: 28px; font-size: 13px; }
+  .fe-outline {
+    position: absolute; top: 0; right: 0; bottom: 0; z-index: 4;
+    width: 66%; max-width: 260px; box-shadow: var(--shadow-lg);
+  }
+  .fe-code { font-size: 13px; padding: 8px 10px 60px; }
+  .fe-gutter { font-size: 13px; padding: 8px 5px 60px 8px; }
+  .fe-hl { font-size: 13px; padding: 8px 10px; }
+  .fe-foot { height: 28px; padding: 0 10px; font-size: 11px; }
+}

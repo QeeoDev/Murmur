@@ -1,0 +1,137 @@
+name: Deploy to Cloudflare
+# Fork 后在 Settings → Secrets and variables → Actions 配好 Secrets，
+# 手动 Run workflow 即可部署；push 到 main 也会自动触发。
+# Secrets 不齐时会自动跳过（绿灯），不会报错。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: 检查部署 Secrets
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: 校验必需 Secrets 是否已配置
+        id: check
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+        run: |
+          missing=""
+          for v in CF_API_TOKEN CF_ACCOUNT_ID SITE_DOMAIN D1_DATABASE_ID SESSION_SECRET; do
+            if [ -z "$(printenv $v)" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "缺少必需 Secrets:$missing"
+            echo "::notice::尚未配置部署 Secrets，已跳过部署。按 README「方式一」配置后，再手动 Run workflow。"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "必需 Secrets 齐全，开始部署。"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: 构建并部署
+    needs: guard
+    if: needs.guard.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # 日志公开可见：把敏感值注册为掩码，后续步骤不会落明文
+      - name: 注册日志掩码
+        env:
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
+          MAIL_DOMAIN: ${{ secrets.MAIL_DOMAIN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: |
+          [ -n "$SITE_DOMAIN" ] && echo "::add-mask::$SITE_DOMAIN"
+          [ -n "$SITE_DOMAIN" ] && echo "::add-mask::https://$SITE_DOMAIN"
+          [ -n "$MAIL_DOMAIN" ] && echo "::add-mask::$MAIL_DOMAIN"
+          [ -n "$D1_DATABASE_ID" ] && echo "::add-mask::$D1_DATABASE_ID"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 生成部署配置
+        env:
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          WORKER_NAME: ${{ secrets.WORKER_NAME }}
+          BRAND: ${{ secrets.BRAND }}
+          MAIL_DOMAIN: ${{ secrets.MAIL_DOMAIN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+          USER_MEDIA_QUOTA_MB: ${{ secrets.USER_MEDIA_QUOTA_MB }}
+          USER_MAIL_QUOTA_MB: ${{ secrets.USER_MAIL_QUOTA_MB }}
+          GLOBAL_MAIL_DAILY_LIMIT: ${{ secrets.GLOBAL_MAIL_DAILY_LIMIT }}
+        run: node scripts/configure-deploy.mjs
+
+      - name: 确保 R2 桶存在
+        env:
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: npx wrangler r2 bucket create "${R2_BUCKET:-murmur-media}" --config wrangler.deploy.jsonc || true
+
+      - name: 初始化 D1 数据库（schema 可重复执行）
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+        run: >-
+          npx wrangler d1 execute "${D1_DATABASE_NAME:-murmur}"
+          --remote --file=schema.sql -y --config wrangler.deploy.jsonc
+
+      - name: 构建前端
+        run: npm run build:client
+
+      - name: 部署 Worker
+        run: npx wrangler deploy --config wrangler.deploy.jsonc
+
+      # 必需：没有 SESSION_SECRET 会话无法签名，注册/登录都会失败
+      - name: 写入会话密钥（SESSION_SECRET）
+        env:
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+        run: printf '%s' "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET --config wrangler.deploy.jsonc
+
+      # 可选：Brevo 发信密钥；不配只能收信
+      - name: 写入发信密钥（BREVO_API_KEY）
+        env:
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+        run: |
+          if [ -z "$BREVO_API_KEY" ]; then
+            echo "未配置 BREVO_API_KEY，跳过（只能收信，不能发信）"
+            exit 0
+          fi
+          printf '%s' "$BREVO_API_KEY" | npx wrangler secret put BREVO_API_KEY --config wrangler.deploy.jsonc
+
+      # 可选：给 Worker 一个最小权限 Token，用来自动同步 Email Routing 地址规则。
+      # 注意不要直接把上面的部署 Token 塞给 Worker，部署 Token 权限太大。
+      - name: 写入收信规则同步 Token（CF_API_TOKEN）
+        env:
+          CF_EMAIL_API_TOKEN: ${{ secrets.CF_EMAIL_API_TOKEN }}
+        run: |
+          if [ -z "$CF_EMAIL_API_TOKEN" ]; then
+            echo "未配置 CF_EMAIL_API_TOKEN，跳过（需要在面板手动为每个地址建收信规则）"
+            exit 0
+          fi
+          printf '%s' "$CF_EMAIL_API_TOKEN" | npx wrangler secret put CF_API_TOKEN --config wrangler.deploy.jsonc

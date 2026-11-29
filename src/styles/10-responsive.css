@@ -1,0 +1,54 @@
+/* ------------------------------- 响应式 --------------------------------- */
+
+@media (max-width: 1180px) {
+  .aside {
+    position: absolute; top: 0; right: 0; bottom: 0; z-index: 30;
+    box-shadow: var(--shadow-lg); width: 280px;
+  }
+  .chat-pane { position: relative; }
+}
+
+@media (max-width: 960px) {
+  :root { --list-w: 264px; --rail-w: 58px; }
+  .msg-inner { max-width: none; }
+  .msg-main { max-width: 76%; }
+}
+
+@media (max-width: 760px) {
+  :root { --rail-w: 54px; }
+  .rail { padding-top: 12px; }
+  .rail-tab { width: 38px; height: 38px; }
+  .list-pane { width: auto; flex: 1; border-right: 0; }
+  .chat-pane { display: none; }
+  body.chat-open .list-pane { display: none; }
+  body.chat-open .chat-pane { display: flex; }
+  .back-btn { display: inline-flex; }
+  .chat-head { padding-left: 6px; height: 56px; }
+  .msg-scroll { padding: 2px 12px 8px; }
+  .composer { padding: 6px 10px 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .msg-main { max-width: 78%; margin: 0 8px; }
+  .msg .av { width: 30px; height: 30px; }
+  .msg-img { max-width: 210px; max-height: 260px; }
+  .chat-empty { top: 56px; }
+  /* 移动端已读常显，操作走长按 */
+  /* 触屏没有 hover，附件删除按钮常显 */
+  .composer-media img { max-width: 112px; max-height: 56px; }
+  .composer-media-x { opacity: 1; }
+  .album-strip { max-width: 100%; }
+  .album-strip .album-img { height: 168px; }
+  .viewer-nav { width: 38px; height: 52px; font-size: 24px; }
+  .conv { padding: 9px 8px; }
+  .search-box input { height: 36px; }
+  .modal { max-height: 90vh; }
+  .mask { padding: 12px; align-items: flex-end; }
+  .modal { border-radius: 16px 16px 12px 12px; }
+}
+
+@media (max-width: 380px) {
+  .msg-main { max-width: 82%; }
+  .msg-img { max-width: 180px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

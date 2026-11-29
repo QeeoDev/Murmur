@@ -1,0 +1,88 @@
+/* -------------------------------- 基础控件 -------------------------------- */
+
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px;
+  background: transparent; color: var(--text-2);
+  transition: background 0.16s, color 0.16s;
+}
+.icon-btn:hover { background: var(--hover); color: var(--text); }
+.icon-btn:active { transform: scale(0.96); }
+.icon-btn .ic { width: 19px; height: 19px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--text-2); font-size: 13.5px; font-weight: 500;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, opacity 0.16s;
+}
+.btn:hover { background: var(--hover); color: var(--text); }
+.btn:active { transform: translateY(0.5px); }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn-primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); color: #fff; }
+.btn-danger { color: var(--danger); border-color: rgba(224, 72, 63, 0.32); }
+.btn-danger:hover { background: rgba(224, 72, 63, 0.08); color: var(--danger); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-block { display: flex; width: 100%; height: 42px; }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+
+.field { display: block; margin-bottom: 12px; }
+.field > span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.field select {
+  width: 100%; height: 38px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
+  color: var(--text); font: inherit; font-size: 13.5px; outline: none;
+}
+.field select:focus { border-color: var(--brand); }
+.settings-row .link-btn { margin-left: auto; }
+
+.field input, .field textarea {
+  width: 100%; height: 42px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+  font-size: 14px; outline: none;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.field textarea { height: 84px; padding: 10px 12px; resize: vertical; line-height: 1.6; }
+.field input:focus, .field textarea:focus {
+  border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.field input::placeholder, .field textarea::placeholder { color: var(--muted); }
+.field-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+.switch { position: relative; display: inline-block; width: 38px; height: 22px; flex: none; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch i {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--line); border-radius: 12px; transition: background 0.16s;
+}
+.switch i:after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  background: #fff; border-radius: 50%; transition: transform 0.16s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.switch input:checked + i { background: var(--brand); }
+.switch input:checked + i:after { transform: translateX(16px); }
+
+.av {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border-radius: 50%; color: #fff; font-weight: 600; letter-spacing: 0.2px;
+  background: #4d6bfe; user-select: none; overflow: hidden;
+  text-transform: uppercase;
+}
+.av.sm { width: 32px; height: 32px; border-radius: 50%; font-size: 13px; }
+.av.lg { width: 56px; height: 56px; border-radius: 50%; font-size: 22px; }
+.av .av-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); }
+.grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flex-row { display: flex; align-items: center; }
+
+.tag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px;
+  border-radius: 6px; background: var(--bg-soft); color: var(--text-2);
+  font-size: 11.5px; font-weight: 500;
+}
+.tag-brand { background: var(--brand-soft); color: var(--brand-text); }

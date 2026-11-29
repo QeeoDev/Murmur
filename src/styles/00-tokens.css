@@ -1,0 +1,117 @@
+/* Murmur · 界面样式
+   设计基线：FadeMail 的排版与配色令牌 + QQ 的会话结构
+   兼容基线：Chrome/WebView ≥ 66（禁用 flex gap、min()/clamp()、inset、color-mix） */
+
+:root {
+  --bg: #ffffff;
+  --bg-rail: #f2f5f6;
+  --bg-list: #fbfcfc;
+  --bg-soft: #f3f5f7;
+  --panel: #ffffff;
+  --hover: #eff2f4;
+  --line: #e6eaee;
+  --line-soft: #f0f3f5;
+  --text: #16181b;
+  --text-2: #4b5158;
+  --muted: #8f959e;
+  --brand: #4d6bfe;
+  --brand-hover: #3f5cf0;
+  --brand-soft: rgba(77, 107, 254, 0.09);
+  --brand-soft-2: rgba(77, 107, 254, 0.16);
+  --brand-text: #3a52d8;
+  --bubble-mine: #4d6bfe;
+  --bubble-mine-fg: #ffffff;
+  --ok: #12a06a;
+  --warn: #c47a00;
+  --danger: #e0483f;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04), 0 1px 3px rgba(17, 24, 39, 0.03);
+  --shadow: 0 10px 34px -12px rgba(17, 24, 39, 0.16), 0 2px 8px rgba(17, 24, 39, 0.04);
+  --shadow-lg: 0 28px 70px -24px rgba(17, 24, 39, 0.32);
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --rail-w: 64px;
+  --list-w: 300px;
+  --aside-w: 280px;
+}
+
+html[data-theme="dark"] {
+  --bg: #17181a;
+  --bg-rail: #121315;
+  --bg-list: #1b1c1e;
+  --bg-soft: #242629;
+  --panel: #212325;
+  --hover: #26282b;
+  --line: #2e3134;
+  --line-soft: #26282b;
+  --text: #e9eaec;
+  --text-2: #b3b8bf;
+  --muted: #7f858d;
+  --brand: #6c85ff;
+  --brand-hover: #7d93ff;
+  --brand-soft: rgba(108, 133, 255, 0.16);
+  --brand-soft-2: rgba(108, 133, 255, 0.26);
+  --brand-text: #b7c3ff;
+  --bubble-mine: #3b57d1;
+  --bubble-mine-fg: #f2f4ff;
+  --ok: #3ecf8e;
+  --warn: #e2a53c;
+  --danger: #f2685e;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, 0.75);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+/* 背景色画到 html 上：iOS 橡皮筋回弹时露出的区域也是主题色，而不是一片白 */
+html { background: var(--bg); overscroll-behavior: none; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 页面内的滚动容器不把滚动传给外层，滑到底就停住，不会继续拖着整页走 */
+.mmx, .mbx-rows, .arc-list, .notepage, .mmcompose, .hist-scroll,
+.modal-body, .msg-scroll, .macc-main { overscroll-behavior: contain; }
+
+/* 长按交给应用自己的菜单：关掉浏览器自带的「选择 / 复制 / 存图」浮层 */
+.msg, .msg .bubble, .msg .bubble *,
+.conv, .conv *, .hist-item, .arc-item, .mom, .mom *, .mbx-row, .mbx-row *,
+.sticker-tile, .list-archive, .revoked-pill {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 输入区域照常选中/编辑 */
+.composer-input, .field input, .field textarea, .notepage-text,
+.notepage-title, .notepage-summary, .mbx-rbody, input, textarea {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+::selection { background: var(--brand-soft-2); }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--brand-text); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
+
+.ic { width: 18px; height: 18px; flex: none; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(143, 149, 158, 0.34); border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(143, 149, 158, 0.6); background-clip: content-box; border: 3px solid transparent; }
+::-webkit-scrollbar-track { background: transparent; }

@@ -1,0 +1,133 @@
+/* ------------------------------- 图片查看器 ------------------------------- */
+.viewer {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000;
+  background: rgba(8, 9, 11, 0.97); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  animation: viewer-in 0.18s ease-out;
+}
+@keyframes viewer-in { from { opacity: 0; } to { opacity: 1; } }
+.viewer-stage {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; touch-action: none; cursor: zoom-in;
+}
+.viewer-stage.is-dragging { cursor: grabbing; }
+.viewer-image {
+  max-width: 92vw; max-height: 86vh; border-radius: 6px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  user-select: none; pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.08s linear;
+  will-change: transform;
+}
+.viewer-image.is-loading { opacity: 0.25; }
+
+/* 顶部一层渐变，亮图上也能看清页码和关闭 */
+.viewer-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 4; height: 104px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+}
+.viewer-count {
+  position: absolute; left: 50%; top: 22px; transform: translateX(-50%);
+  padding: 6px 16px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); color: #fff;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  font: 13px var(--mono); letter-spacing: 0.6px; font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  animation: viewer-in 0.25s ease-out;
+}
+.viewer-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  transition: background 0.16s, transform 0.16s;
+}
+.viewer-btn:hover { background: rgba(255, 255, 255, 0.24); transform: scale(1.06); }
+.viewer-btn:active { transform: scale(0.96); }
+.viewer-btn .ic { width: 20px; height: 20px; }
+.viewer-close { position: absolute; top: 14px; right: 20px; z-index: 5; }
+
+/* 上一张 / 下一张：圆形玻璃按钮 */
+.viewer-arrow {
+  position: absolute; top: 50%; margin-top: -27px; z-index: 4;
+  width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.10); color: #fff; cursor: pointer;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  transition: background 0.18s, transform 0.18s, opacity 0.18s;
+}
+.viewer-prev { left: 28px; }
+.viewer-next { right: 28px; }
+.viewer-arrow svg { width: 26px; height: 26px; display: block; }
+.viewer-arrow:hover { background: rgba(255, 255, 255, 0.22); transform: scale(1.08); }
+.viewer-arrow:active { transform: scale(0.95); }
+/* 到头 / 到底：变暗提示没有更多了 */
+.viewer-arrow.is-off { opacity: 0.30; }
+.viewer-arrow.is-off:hover { background: rgba(255, 255, 255, 0.10); transform: none; }
+.viewer-arrow.is-nudge { animation: nudge-left 0.34s ease; }
+.viewer-next.is-nudge { animation-name: nudge-right; }
+@keyframes nudge-left {
+  0% { transform: translateX(0); }
+  38% { transform: translateX(-9px); }
+  100% { transform: translateX(0); }
+}
+@keyframes nudge-right {
+  0% { transform: translateX(0); }
+  38% { transform: translateX(9px); }
+  100% { transform: translateX(0); }
+}
+
+/* 居中提示：已经是第一张 / 最后一张 */
+.viewer-hint {
+  position: absolute; left: 50%; top: 50%; z-index: 6;
+  padding: 12px 22px; border-radius: 999px;
+  background: rgba(22, 24, 30, 0.90); color: #fff; font-size: 14.5px; letter-spacing: 0.3px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transform: translate(-50%, -50%) translateY(10px) scale(0.94);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  white-space: nowrap;
+}
+.viewer-hint.is-on { opacity: 1; transform: translate(-50%, -50%) translateY(0) scale(1); }
+
+/* 底部工具条 */
+.viewer-toolbar {
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 5;
+  display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 6px;
+  border-radius: 999px; color: #fff;
+  background: rgba(24, 26, 32, 0.78);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.viewer-tool {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #fff; cursor: pointer; text-decoration: none;
+  transition: background 0.14s;
+}
+.viewer-tool .ic { width: 19px; height: 19px; }
+.viewer-tool:hover { background: rgba(255, 255, 255, 0.14); }
+.viewer-zoom {
+  min-width: 52px; height: 28px; padding: 0 6px; border-radius: 999px;
+  font: 12px var(--mono); font-variant-numeric: tabular-nums;
+  line-height: 28px; text-align: center; cursor: pointer; color: rgba(255, 255, 255, 0.88);
+}
+.viewer-zoom:hover { background: rgba(255, 255, 255, 0.10); }
+
+@media (max-width: 760px) {
+  .viewer-arrow { width: 44px; height: 44px; margin-top: -22px; }
+  .viewer-prev { left: 12px; }
+  .viewer-next { right: 12px; }
+  .viewer-arrow svg { width: 22px; height: 22px; }
+  .viewer-toolbar { bottom: 16px; height: 42px; }
+  .viewer-tool { width: 32px; height: 32px; }
+}
+.drop-hint {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--brand-soft); border: 2px dashed var(--brand); border-radius: 12px;
+  color: var(--brand-text); font-size: 13px; pointer-events: none;
+}

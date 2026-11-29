@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmur · 管理后台</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" id="adminFavicon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3.6 9.8v4.4M7.8 6.4v11.2M12 3.4v17.2M16.2 6.4v11.2M20.4 9.8v4.4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20.2 4.2v4.6h-4.6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2m0 14.4v2.2M2.6 12h2.2m14.4 0h2.2M5.2 5.2l1.6 1.6m10.4 10.4 1.6 1.6m0-13.6-1.6 1.6M6.8 17.2l-1.6 1.6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.8A8.4 8.4 0 0 1 9.2 3.8a8.4 8.4 0 1 0 11 11Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5.2h5V7M6.6 7l.8 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.4 7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.6"/><path d="M5.5 15.2V5.4A1.4 1.4 0 0 1 6.9 4h9.4"/></symbol>
+</svg>
+
+<div class="admin-wrap">
+  <div class="admin-main">
+    <header class="admin-head">
+      <span class="brand-mark" style="width:34px;height:34px;border-radius:10px;">
+        <svg class="ic" style="width:20px;height:20px;"><use href="#i-logo" xlink:href="#i-logo"></use></svg>
+      </span>
+      <h1 style="margin-left:10px;">Murmur 管理后台</h1>
+      <div class="grow"></div>
+      <a class="btn btn-sm" href="/">返回聊天</a>
+      <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题"></button>
+      <button class="icon-btn" id="refreshBtn" title="刷新" aria-label="刷新">
+        <svg class="ic"><use href="#i-refresh" xlink:href="#i-refresh"></use></svg>
+      </button>
+    </header>
+
+    <div class="admin-body">
+      <div class="admin-inner" id="adminGate" hidden>
+        <div class="card">
+          <div class="card-title">需要管理员身份</div>
+          <p class="muted" id="gateText">请先用管理员账号登录 Murmur，再回到这个页面。</p>
+          <a class="btn btn-primary" href="/">去登录</a>
+        </div>
+      </div>
+
+      <div class="admin-inner" id="adminMain" hidden>
+        <div class="admin-tabs" id="adminTabs">
+          <button class="is-on" data-view="overview">概览</button>
+          <button data-view="invites">邀请码</button>
+          <button data-view="users">用户</button>
+          <button data-view="settings">站点设置</button>
+        </div>
+        <div id="viewRoot"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/admin.js"></script>
+</body>
+</html>

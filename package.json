@@ -1,0 +1,38 @@
+{
+  "name": "murmur",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Murmur —— 部署在 Cloudflare Workers 上的私密聊天 + 邮箱应用",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "dev": "npm run build:client && wrangler dev --local --port 8788",
+    "deploy": "npm run build:client && node scripts/with-config.mjs deploy",
+    "db:init": "wrangler d1 execute DB --local --file=schema.sql",
+    "db:init:remote": "node scripts/with-config.mjs d1 execute DB --remote --file=schema.sql -y",
+    "tail": "node scripts/with-config.mjs tail",
+    "check": "npm run build:client && node --check src/index.js && node --check src/lib.js && node --check src/chat-room.js && node --check src/api/index.js && node --check public/app.js && node --check public/admin.js"
+  },
+  "keywords": [
+    "cloudflare-workers",
+    "cloudflare-d1",
+    "durable-objects",
+    "r2",
+    "chat",
+    "email",
+    "websocket",
+    "self-hosted"
+  ],
+  "author": "QeeoDev",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "postal-mime": "^4.2.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.162.0"
+  }
+}
