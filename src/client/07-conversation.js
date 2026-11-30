@@ -337,6 +337,147 @@
     clear(subNode);
     subNode.className = 'chat-sub' + (sub === '在线' ? ' is-online' : '');
     subNode.appendChild(ce('span', typingUsers.length ? 'typing' : '', sub));
+
+    // 私聊火花：标题旁的小火苗，点开看连续天数 / 续火花
+    var spark = c.kind === 'dm' ? c.spark : null;
+    var pill = $('#sparkPill');
+    if (pill) {
+      if (spark && spark.streak > 0) {
+        pill.hidden = false;
+        pill.textContent = '🔥 ' + spark.streak;
+        pill.title = '连续聊天 ' + spark.streak + ' 天 · ' + sparkHint(spark);
+        pill.onclick = function (e) {
+          e.stopPropagation();
+          openSparkModal(c);
+        };
+      } else {
+        pill.hidden = true;
+        pill.onclick = null;
+      }
+    }
+    renderSparkBar();
+  }
+
+  /* ------------------------------- 聊天火花 -------------------------------- */
+
+  var sparkRefreshTimer = 0;
+
+  function sparkHint(s) {
+    if (!s || !s.streak) return '';
+    if (s.todayDone) return '今日已续上';
+    if (s.todayMe) return '等对方回复';
+    if (s.todayPeer) return '回一句续上';
+    return '今天还差一句';
+  }
+
+  function sparkStatusText(s) {
+    if (!s || !s.streak) return '从今天开始，连续互发消息就会点亮火花。';
+    if (s.todayDone) return '今日火花已续上，明天继续保持。';
+    if (s.todayMe) return '你今天已经发过消息，等对方回复就能续上。';
+    if (s.todayPeer) return '对方已经续上，回一句就能接上。';
+    return '今天还没聊天，说句话就能续上。';
+  }
+
+  /** 轻量刷新火花：发消息 / 收到消息后调用，不重拉会话详情 */
+  function refreshSpark(convId, delay) {
+    if (!convId) return;
+    var target = findConv(convId);
+    if (!target || target.kind !== 'dm') return;
+    clearTimeout(sparkRefreshTimer);
+    sparkRefreshTimer = setTimeout(function () {
+      api('/api/conversations/' + convId + '/spark').then(function (d) {
+        var spark = d.spark || null;
+        var c = findConv(convId);
+        if (c) c.spark = spark;
+        if (S.activeId === convId) {
+          if (S.conv) S.conv.spark = spark;
+          if (S.detail) S.detail.spark = spark;
+          renderHeader();
+          var aside = $('#aside');
+          if (aside && !aside.classList.contains('is-hidden')) renderAside();
+        }
+        if (S.tab === 'chats') renderConvs();
+      }).catch(function () { /* 静默：火花只是附加信息 */ });
+    }, delay || 800);
+  }
+
+  /** 输入区上方的「续火花」提示条：只在今天还没轮到我说话时出现 */
+  function renderSparkBar() {
+    var bar = $('#sparkBar');
+    if (!bar) return;
+    var c = S.conv || S.detail;
+    var s = c && c.kind === 'dm' ? c.spark : null;
+    var show = !!(s && s.streak > 0 && s.alive && !s.todayMe);
+    var sig = show ? [c.id, s.streak, s.todayPeer ? 1 : 0].join('|') : '';
+    if (S.sparkBarSig === sig) return;
+    S.sparkBarSig = sig;
+    bar.hidden = !show;
+    clear(bar);
+    if (!show) return;
+    bar.appendChild(ce('span', 'spark-bar-icon', '🔥'));
+    bar.appendChild(ce('span', 'spark-bar-text', s.todayPeer
+      ? '对方已续上火花，回一句就接上了'
+      : '已连续聊天 ' + s.streak + ' 天，今天说句话续上火花'));
+    var btn = ce('button', 'btn btn-sm btn-primary spark-bar-btn', '续火花');
+    btn.type = 'button';
+    btn.addEventListener('click', function () { sendSparkQuick(c); });
+    bar.appendChild(btn);
+  }
+
+  /** 一键续火花：输入框是空的就直接发一条轻量消息 */
+  var sparkQuickAt = 0;
+
+  function sendSparkQuick(c) {
+    if (!c || c.kind !== 'dm') return;
+    if (S.activeId !== c.id) {
+      openConv(c.id);
+      toast('打开会话后发一条消息就能续上');
+      return;
+    }
+    if (S.uploading) { toast('正在上传，稍等一下'); return; }
+    if (composerHasText() || S.attach.length) {
+      focusComposerEnd();
+      toast('输入框里还有内容，直接发送也能续上');
+      return;
+    }
+    var now = Date.now();
+    if (now - sparkQuickAt < 1500) return;
+    sparkQuickAt = now;
+    sendMessage('text', '🔥 续火花', null);
+    toast('已发出，火花续上了');
+  }
+
+  function openSparkModal(c) {
+    if (!c || c.kind !== 'dm') return;
+    var convId = c.id;
+    api('/api/conversations/' + convId + '/spark').then(function (d) {
+      var s = d.spark || null;
+      var target = findConv(convId) || c;
+      target.spark = s;
+      if (S.activeId === convId && S.conv) S.conv.spark = s;
+      if (S.activeId === convId && S.detail) S.detail.spark = s;
+      var body = ce('div', 'spark-card');
+      body.appendChild(ce('div', 'spark-big', '🔥'));
+      body.appendChild(ce('div', 'spark-streak',
+        s && s.streak > 0 ? ('已连续聊天 ' + s.streak + ' 天') : '还没有连续聊天记录'));
+      body.appendChild(ce('div', 'spark-status', sparkStatusText(s)));
+      body.appendChild(ce('div', 'spark-rule',
+        '双方每天互发至少一条消息，连续天数就会累积；断一天会从 1 天重新开始。'));
+      var actions = [{ label: '知道了', onClick: closeModal }];
+      if (S.activeId !== convId) {
+        actions.push({
+          label: '去聊天', primary: true,
+          onClick: function () { closeModal(); openConv(convId); }
+        });
+      } else if (!s || !s.todayMe) {
+        actions.push({
+          label: '续火花', primary: true,
+          onClick: function () { closeModal(); sendSparkQuick(target); }
+        });
+      }
+      openModal({ title: '聊天火花', body: body, narrow: true, actions: actions });
+      renderHeader();
+    }).catch(function (e) { toast(e.message, true); });
   }
 
   function closeAside() {
@@ -392,6 +533,11 @@
       pokeBtn.addEventListener('click', function () { pokeUser(peer.id, peer.displayName, c.id); });
       pokeRow.appendChild(pokeBtn);
       body.appendChild(pokeRow);
+      if (c.spark && c.spark.streak > 0) {
+        body.appendChild(infoRow('聊天火花', '🔥 ' + c.spark.streak + ' 天', function () {
+          openSparkModal(c);
+        }));
+      }
     } else {
       var head = ce('div', 'profile group-profile');
       var canManageGroup = c.role === 'owner' || c.role === 'admin';
@@ -765,6 +911,9 @@
     });
     if (c.kind === 'dm' && c.peer) {
       item('拍一拍', function () { pokeUser(c.peer.id, c.peer.displayName, c.id); });
+      if (c.spark && c.spark.streak > 0) {
+        item('🔥 聊天火花 · ' + c.spark.streak + ' 天', function () { openSparkModal(c); });
+      }
     }
     if (c.unread > 0) {
       item('标记为已读', function () { markConvRead(c); });

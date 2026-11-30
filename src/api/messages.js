@@ -5,6 +5,7 @@ import { add } from './router.js';
 import { loadMember, loadConv } from './common.js';
 import { insertMessage, loadMessages, messageBySeq, parseMediaIds } from '../store.js';
 import { broadcast } from '../realtime.js';
+import { recordChatDay } from '../spark.js';
 import {
   json, fail, nowSec, rateLimit, cleanText, cleanMultiline, clamp, EMOJIS, LIMITS, randomId, formatPreview,
 } from '../lib.js';
@@ -259,6 +260,11 @@ add('POST', '/api/conversations/:id/messages', async ({ request, env, user, para
     clientMsgId,
   });
 
+  // 私聊火花：记录今天发过言（系统消息不计）
+  if (message && conv && conv.kind === 'dm' && kind !== 'system') {
+    await recordChatDay(env, conv.id, user.id, message.createdAt || nowSec());
+  }
+
   await env.DB.prepare(
     'UPDATE members SET last_read_seq = CASE WHEN last_read_seq < ? THEN ? ELSE last_read_seq END WHERE conversation_id = ? AND user_id = ?',
   )
@@ -414,6 +420,9 @@ add('POST', '/api/messages/:id/forward', async ({ request, env, user, params }) 
     mediaIds,
     replyTo: null,
   });
+  if (message && targetConv && targetConv.kind === 'dm' && src.kind !== 'system') {
+    await recordChatDay(env, targetId, user.id, message.createdAt || nowSec());
+  }
   await env.DB.prepare(
     'UPDATE members SET last_read_seq = CASE WHEN last_read_seq < ? THEN ? ELSE last_read_seq END WHERE conversation_id = ? AND user_id = ?',
   ).bind(message.seq, message.seq, targetId, user.id).run();

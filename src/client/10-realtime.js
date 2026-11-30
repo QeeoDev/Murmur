@@ -87,6 +87,10 @@
         notifyMessage(d.m);
       }
       updateConvFromMessage(d.m);
+      if (d.m.kind !== 'system') {
+        var sparkConv = findConv(d.m.conversationId);
+        if (sparkConv && sparkConv.kind === 'dm') refreshSpark(d.m.conversationId, 900);
+      }
     } else if (d.t === 'typing') {
       if (d.u === S.me.id) return;
       S.typing[d.u] = Date.now();

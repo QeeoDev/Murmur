@@ -30,7 +30,8 @@
   }
 
   var mmState = {
-    list: [], before: 0, done: false, loading: false,
+    list: [], before: 0, beforeId: '', done: false, loading: false,
+    loadSeq: 0,
     reply: null, openId: ''
   };
 
@@ -227,10 +228,11 @@
       api('/api/moments/' + r.momentId + '/comments', {
         method: 'POST',
         body: { body: text, replyTo: r.to || '' }
-      }).then(function () {
+      }).then(function (d) {
         send.disabled = false;
         closeBar();
-        mmRefreshOne(r.momentId);
+        // 服务端直接返回这条动态的最新状态，原地替换即可，不再拉整页
+        mmApplyMoment(d.moment);
       }).catch(function (e) {
         send.disabled = false;
         toast(e.message, true);
@@ -270,52 +272,68 @@
     return box;
   }
 
-  /** 只刷新一条动态（点赞、评论后原地更新，不整页重排） */
-  function mmRefreshOne(id) {
-    api('/api/moments?limit=40').then(function (d) {
-      var list = d.moments || [];
-      var m = null;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].id === id) m = list[i];
-      }
-      if (!m) return;
-      var idx = -1;
-      mmState.list.forEach(function (x, i) { if (x.id === id) idx = i; });
-      if (idx >= 0) mmState.list[idx] = m;
-      var node = mmState.feed.querySelector('.mom[data-id="' + id + '"]');
-      if (node && node.parentNode) node.parentNode.replaceChild(mmCard(m), node);
-    }).catch(function () { /* 静默 */ });
+  /** 用服务端返回的最新数据原地替换一条动态（不整页重排，也不触发进入动画） */
+  function mmApplyMoment(m) {
+    if (!m || !m.id) return;
+    var idx = -1;
+    mmState.list.forEach(function (x, i) { if (x.id === m.id) idx = i; });
+    if (idx >= 0) mmState.list[idx] = m;
+    var node = mmState.feed && mmState.feed.querySelector('.mom[data-id="' + m.id + '"]');
+    if (node && node.parentNode) node.parentNode.replaceChild(mmCard(m, false), node);
   }
 
   function mmLoad(reset) {
-    if (mmState.loading) return;
-    if (!reset && mmState.done) return;
+    // 上拉加载防抖；刷新永远允许，并让在途的旧请求作废
+    if (!reset && (mmState.loading || mmState.done)) return;
+    var seq = (mmState.loadSeq || 0) + 1;
+    mmState.loadSeq = seq;
     mmState.loading = true;
-    var url = '/api/moments?limit=15' + (!reset && mmState.before ? '&before=' + mmState.before : '');
+    var url = '/api/moments?limit=15';
+    if (!reset && mmState.before) {
+      url += '&before=' + mmState.before;
+      if (mmState.beforeId) url += '&beforeId=' + encodeURIComponent(mmState.beforeId);
+    }
     api(url).then(function (d) {
+      if (seq !== mmState.loadSeq) return;
       var items = d.moments || [];
       if (reset) {
         mmState.list = [];
         mmState.before = 0;
+        mmState.beforeId = '';
         mmState.done = false;
         clear(mmState.feed);
         mmState.scroller.scrollTop = 0;
       }
-      if (!items.length && reset) {
+      var seen = {};
+      mmState.list.forEach(function (m) { seen[m.id] = 1; });
+      var added = 0;
+      items.forEach(function (m) {
+        if (!m || !m.id || seen[m.id]) return;
+        seen[m.id] = 1;
+        added++;
+        mmState.list.push(m);
+        mmState.feed.appendChild(mmCard(m, true));
+      });
+      if (!items.length && reset && !mmState.list.length) {
         mmState.feed.appendChild(mmEmpty('还没有动态，写下这一刻的想法吧'));
       }
-      items.forEach(function (m) {
-        mmState.list.push(m);
-        mmState.feed.appendChild(mmCard(m));
-      });
-      if (items.length) mmState.before = items[items.length - 1].createdAt;
+      if (items.length) {
+        var last = items[items.length - 1];
+        mmState.before = last.createdAt;
+        mmState.beforeId = last.id || '';
+      }
       if (!d.hasMore) {
         mmState.done = true;
         if (mmState.list.length) mmState.feed.appendChild(ce('div', 'mmx-end', '— 到底了 —'));
+      } else if (!reset && items.length && !added) {
+        // 极端情况下服务端返回了重复的一页：直接停住，避免滚动加载死循环
+        mmState.done = true;
       }
       if (reset) markMomentsSeen(d.now, items);
       mmState.loading = false;
+      return added;
     }).catch(function (e) {
+      if (seq !== mmState.loadSeq) return;
       mmState.loading = false;
       toast(e.message, true);
     });
@@ -333,8 +351,8 @@
     }, 900);
   }
 
-  function mmCard(m) {
-    var box = ce('div', 'mom');
+  function mmCard(m, animate) {
+    var box = ce('div', 'mom' + (animate ? ' is-new' : ''));
     box.setAttribute('data-id', m.id);
 
     var avatarWrap = ce('div', 'mom-avatar');
@@ -376,6 +394,7 @@
         img.src = '/api/media/' + md.id;
         img.alt = '';
         img.loading = 'lazy';
+        img.decoding = 'async';
         if (m.images.length === 1 && md.width && md.height) {
           img.style.aspectRatio = md.width + ' / ' + md.height;
         }
@@ -413,20 +432,33 @@
     like.addEventListener('click', function (e) {
       e.stopPropagation();
       var was = !!m.liked;
-      api('/api/moments/' + m.id + '/like', { method: 'POST', body: {} }).then(function () {
-        m.liked = !was;
-        if (m.liked) {
+      // 先本地翻转，点赞手感跟着手指走；服务端返回后再用最新数据校准
+      m.liked = !was;
+      if (m.liked) {
+        m.likes = m.likes || [];
+        if (!m.likes.some(function (x) { return x.userId === S.me.id; })) {
+          m.likes.push({ userId: S.me.id, name: '我' });
+        }
+        mmHeartFly(like);
+      } else {
+        m.likes = (m.likes || []).filter(function (x) { return x.userId !== S.me.id; });
+      }
+      mmApplyMoment(m);
+      api('/api/moments/' + m.id + '/like', { method: 'POST', body: {} }).then(function (d) {
+        if (d.moment) mmApplyMoment(d.moment);
+      }).catch(function (err) {
+        m.liked = was;
+        if (was) {
           m.likes = m.likes || [];
           if (!m.likes.some(function (x) { return x.userId === S.me.id; })) {
-            m.likes.push({ userId: S.me.id, name: S.me.displayName || '我' });
+            m.likes.push({ userId: S.me.id, name: '我' });
           }
-          mmHeartFly(like);
         } else {
           m.likes = (m.likes || []).filter(function (x) { return x.userId !== S.me.id; });
         }
-        var node = mmState.feed.querySelector('.mom[data-id="' + m.id + '"]');
-        if (node && node.parentNode) node.parentNode.replaceChild(mmCard(m), node);
-      }).catch(function (err) { toast(err.message, true); });
+        mmApplyMoment(m);
+        toast(err.message, true);
+      });
     });
     acts.appendChild(like);
 
@@ -514,7 +546,7 @@
             delc.addEventListener('click', function (e) {
               e.stopPropagation();
               api('/api/moments/comments/' + c.id, { method: 'DELETE' })
-                .then(function () { mmRefreshOne(m.id); })
+                .then(function (d) { mmApplyMoment(d.moment); })
                 .catch(function (err) { toast(err.message, true); });
             });
             row.appendChild(delc);
@@ -578,6 +610,14 @@
     var tip = ce('div', 'mmcompose-tip', '最多 9 张图片');
     inner.appendChild(tip);
 
+    function updateComposeState() {
+      picker.hidden = draft.files.length >= 9;
+      tip.textContent = draft.files.length
+        ? ('已选 ' + draft.files.length + '/9 张')
+        : '最多 9 张图片';
+      publishBtn.disabled = !draft.files.length && !area.value.trim();
+    }
+
     function renderThumbs() {
       Array.prototype.slice.call(thumbs.querySelectorAll('.mm-pick-thumb')).forEach(function (n) {
         thumbs.removeChild(n);
@@ -599,11 +639,7 @@
         cell.appendChild(x);
         thumbs.insertBefore(cell, picker);
       });
-      picker.hidden = draft.files.length >= 9;
-      tip.textContent = draft.files.length
-        ? ('已选 ' + draft.files.length + '/9 张')
-        : '最多 9 张图片';
-      publishBtn.disabled = !draft.files.length && !area.value.trim();
+      updateComposeState();
     }
 
     picker.addEventListener('click', function () { fileInput.click(); });
@@ -618,7 +654,7 @@
       });
       renderThumbs();
     });
-    area.addEventListener('input', renderThumbs);
+    area.addEventListener('input', updateComposeState);
     renderThumbs();
 
     publishBtn.addEventListener('click', function () {
@@ -630,17 +666,25 @@
       var chain = Promise.resolve();
       draft.files.forEach(function (file) {
         chain = chain.then(function () {
-          var fd = new FormData();
-          fd.append('file', file);
-          return fetch('/api/moments/upload', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'x-mm-csrf': '1' },
-            body: fd
-          }).then(function (res) {
-            return res.json().catch(function () { return {}; }).then(function (d) {
-              if (!res.ok || !d.ok) throw new Error(d.error || '图片上传失败');
-              ids.push(d.media.id);
+          // 复用聊天图片的压缩逻辑：朋友圈图片也压到 1600px，减少上传体积与列表解码卡顿
+          return new Promise(function (resolve, reject) {
+            compressImage(file, function (ready, w, h) {
+              var fd = new FormData();
+              fd.append('file', ready);
+              fd.append('width', String(w || 0));
+              fd.append('height', String(h || 0));
+              fetch('/api/moments/upload', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'x-mm-csrf': '1' },
+                body: fd
+              }).then(function (res) {
+                return res.json().catch(function () { return {}; }).then(function (d) {
+                  if (!res.ok || !d.ok) throw new Error(d.error || '图片上传失败');
+                  ids.push(d.media.id);
+                  resolve();
+                });
+              }).catch(reject);
             });
           });
         });

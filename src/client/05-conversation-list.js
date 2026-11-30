@@ -76,6 +76,11 @@
     var main = ce('div', 'conv-main');
     var line = ce('div', 'conv-line');
     line.appendChild(ce('div', 'conv-name', name));
+    if (c.kind === 'dm' && c.spark && c.spark.streak > 0) {
+      var flame = ce('span', 'conv-spark', '🔥' + c.spark.streak);
+      flame.title = '连续聊天 ' + c.spark.streak + ' 天 · ' + sparkHint(c.spark);
+      line.appendChild(flame);
+    }
     line.appendChild(ce('div', 'conv-time', fmtListTime(c.lastAt)));
     main.appendChild(line);
 

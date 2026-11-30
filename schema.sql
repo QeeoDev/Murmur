@@ -111,6 +111,17 @@ CREATE TABLE IF NOT EXISTS reactions (
 );
 CREATE INDEX IF NOT EXISTS idx_reactions_msg ON reactions(message_id);
 
+/* ---------------------- 好友火花：每天是否聊过天（2026-11-30） ---------------------- */
+/* 私聊里每天每人只记一行，用于计算连续聊天天数（按东八区自然日） */
+CREATE TABLE IF NOT EXISTS chat_days (
+  conversation_id TEXT NOT NULL,
+  user_id         TEXT NOT NULL,
+  day             TEXT NOT NULL,
+  created_at      INTEGER NOT NULL,
+  PRIMARY KEY (conversation_id, user_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_days_conv ON chat_days(conversation_id, day);
+
 /* ---------------------- 单方面删除：只对自己隐藏（2026-11-28） ---------------------- */
 CREATE TABLE IF NOT EXISTS message_hides (
   message_id  TEXT NOT NULL,

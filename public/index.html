@@ -213,7 +213,10 @@
         <svg class="ic"><use href="#i-back" xlink:href="#i-back"></use></svg>
       </button>
       <div class="chat-title">
-        <div class="chat-name" id="chatName"></div>
+        <div class="chat-name-row">
+          <div class="chat-name" id="chatName"></div>
+          <button class="spark-pill" id="sparkPill" type="button" hidden></button>
+        </div>
         <div class="chat-sub" id="chatSub"></div>
       </div>
       <button class="icon-btn info-pill" id="asideBtn" title="会话信息" aria-label="会话信息">
@@ -237,6 +240,7 @@
       <span class="scroll-bottom-badge" id="scrollBottomBadge" hidden></span>
     </button>
     <div class="composer" id="composer" hidden>
+      <div class="spark-bar" id="sparkBar" hidden></div>
       <div class="reply-strip" id="replyStrip" hidden>
         <div class="grow" id="replyText"></div>
         <button class="icon-btn" id="replyClose" title="取消回复" aria-label="取消回复">
