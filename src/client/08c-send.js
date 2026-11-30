@@ -216,6 +216,8 @@
         if (S.msgIds[real.id]) dropTemp(tempId);
         else upgradeTemp(tempId, real);
         updateConvFromMessage(real);
+        // 私聊发完消息后刷新火花（群聊会自动忽略）
+        refreshSpark(convId, 600);
         renderReadState();
         scrollBottom(true);
         markRead(S.lastSeq);

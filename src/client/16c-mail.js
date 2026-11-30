@@ -4,9 +4,12 @@
   var mailState = {
     address: '', aliases: [],
     folder: 'inbox', list: [], counts: {},
-    q: '', before: 0, done: false, loading: false,
+    q: '', before: 0, beforeId: '', done: false, loading: false,
     selected: {}, current: '', html: null,
-    els: null
+    els: null,
+    // 请求序号：切换文件夹 / 连续搜索时，过期响应不能覆盖新结果
+    listSeq: 0,
+    readSeq: 0
   };
 
   var MAIL_FOLDERS = [
@@ -70,7 +73,11 @@
       mailState.counts = d.counts || {};
       mailBadge(mailState.counts.unread || 0);
       S.mailUnread = mailState.counts.unread || 0;
-      if (mailState.els) renderMailNav();
+      if (mailState.els) {
+        renderMailNav();
+        // 未读数会影响「全部已读」按钮的可用状态
+        renderMailToolbar();
+      }
       return mailState.counts;
     }).catch(function () { return {}; });
   }
@@ -111,6 +118,7 @@
     mailState.current = '';
     mailState.done = false;
     mailState.before = 0;
+    mailState.beforeId = '';
     var body = openPanel({
       title: '邮箱',
       subtitle: '收发一体',
@@ -416,22 +424,33 @@
 
   /* ---------- 列表 ---------- */
   function loadMailList(reset) {
-    if (mailState.loading) return;
-    if (!reset && mailState.done) return;
+    // 加载下一页时防抖；重置（切文件夹 / 搜索）永远允许，并让旧请求的结果作废
+    if (!reset && (mailState.loading || mailState.done)) return;
+    var seq = (mailState.listSeq || 0) + 1;
+    mailState.listSeq = seq;
     mailState.loading = true;
     var url = '/api/mail?folder=' + mailState.folder + '&limit=40';
     if (mailState.q) url += '&q=' + encodeURIComponent(mailState.q);
-    if (!reset && mailState.before) url += '&before=' + mailState.before;
+    if (!reset && mailState.before) {
+      url += '&before=' + mailState.before;
+      if (mailState.beforeId) url += '&beforeId=' + encodeURIComponent(mailState.beforeId);
+    }
     api(url).then(function (d) {
+      if (seq !== mailState.listSeq) return;
       var rows = d.mails || [];
       if (reset) {
         mailState.list = rows;
         mailState.before = 0;
+        mailState.beforeId = '';
         mailState.selected = {};
       } else {
         mailState.list = mailState.list.concat(rows);
       }
-      if (rows.length) mailState.before = rows[rows.length - 1].receivedAt;
+      if (rows.length) {
+        var last = rows[rows.length - 1];
+        mailState.before = last.receivedAt;
+        mailState.beforeId = last.id || '';
+      }
       mailState.done = !d.hasMore;
       mailState.loading = false;
       if (mailState.els && mailState.els.total) {
@@ -445,6 +464,7 @@
       renderMailRows();
       renderMailToolbar();
     }).catch(function (e) {
+      if (seq !== mailState.listSeq) return;
       mailState.loading = false;
       toast(e.message, true);
     });
@@ -453,6 +473,8 @@
   function renderMailRows() {
     var scroller = mailState.els && mailState.els.scroller;
     if (!scroller) return;
+    // 选中一封邮件会整列表重绘：保留滚动位置，否则会跳回顶部
+    var keepTop = scroller.scrollTop;
     clear(scroller);
     var list = mailState.list;
     if (!list.length) {
@@ -482,6 +504,7 @@
     if (mailState.done) {
       scroller.appendChild(ce('div', 'mbx-end', '— 共 ' + list.length + ' 封 —'));
     }
+    scroller.scrollTop = keepTop;
   }
 
   function mailRow(m) {
@@ -540,7 +563,7 @@
           mailState.list = mailState.list.filter(function (x) { return x.id !== m.id; });
           if (mailState.current === m.id) { mailState.current = ''; renderReadPane(null); }
           renderMailRows();
-        } else {
+        } else if (row.parentNode) {
           row.parentNode.replaceChild(mailRow(m), row);
         }
         refreshMailCounts();
@@ -558,10 +581,14 @@
     // 网页版/纯文本只对当前这封邮件生效，换一封就回到「纯文本优先」，避免一封信切到网页版后所有邮件都走 HTML
     if (mailState.current !== id) mailState.html = null;
     mailState.current = id;
+    var seq = (mailState.readSeq || 0) + 1;
+    mailState.readSeq = seq;
     Array.prototype.forEach.call(mailState.els.rows.querySelectorAll('.mbx-row'), function (n) {
       n.classList.toggle('is-on', n.getAttribute('data-id') === id);
     });
     api('/api/mail/' + id + (keepRead ? '?keep=1' : '')).then(function (d) {
+      // 快速连点 / 打开后又返回：过期响应直接丢弃，避免正文被上一封覆盖
+      if (seq !== mailState.readSeq || mailState.current !== id) return;
       var mail = d.mail || {};
       for (var i = 0; i < mailState.list.length; i++) {
         if (mailState.list[i].id === id) {
@@ -572,7 +599,10 @@
       renderMailRows();
       renderReadPane(mail);
       if (!keepRead) refreshMailCounts();
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) {
+      if (seq !== mailState.readSeq) return;
+      toast(e.message, true);
+    });
   }
 
   /** 批量操作后统一刷新 */
@@ -770,6 +800,7 @@
     }
     act(null, '标为未读', function () {
       api('/api/mail/' + mail.id, { method: 'PATCH', body: { isRead: false } }).then(function () {
+        mail.isRead = false;
         for (var i = 0; i < mailState.list.length; i++) {
           if (mailState.list[i].id === mail.id) mailState.list[i].isRead = false;
         }

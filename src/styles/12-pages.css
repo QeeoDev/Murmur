@@ -220,7 +220,12 @@ html[data-theme="dark"] .panel-mask { background: rgba(0, 0, 0, 0.68); }
 .cover-editor .field-hint { margin: 6px 0 4px; }
 .cover-editor .settings-actions { margin-top: 14px; }
 
-.mom { display: flex; gap: 12px; padding: 16px 4px; border-bottom: 1px solid var(--line-soft); animation: mom-in 0.2s ease-out; }
+.mom {
+  display: flex; gap: 12px; padding: 16px 4px; border-bottom: 1px solid var(--line-soft);
+  /* 长列表只渲染视口附近，滑动更稳；新加载的卡片才播放入场动画 */
+  content-visibility: auto; contain-intrinsic-size: auto 320px;
+}
+.mom.is-new { animation: mom-in 0.2s ease-out; }
 @keyframes mom-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .mom-avatar { flex: none; }
 .mom-main { flex: 1; min-width: 0; }

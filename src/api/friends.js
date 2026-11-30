@@ -6,6 +6,9 @@ import {
   json, fail, nowSec, cleanText, rateLimit, avatarUrl, chunkList,
 } from '../lib.js';
 
+/** 在线判定窗口：与客户端 fmtLastSeen 的 120 秒保持一致 */
+const ONLINE_WINDOW = 120;
+
 function brief(u) {
   return {
     id: u.id,
@@ -21,6 +24,7 @@ function brief(u) {
     statusEmoji: u.status_emoji || '',
     statusText: u.status_text || '',
     lastSeenAt: u.last_seen_at || 0,
+    online: nowSec() - (u.last_seen_at || 0) < ONLINE_WINDOW,
   };
 }
 

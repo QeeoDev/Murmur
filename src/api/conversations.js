@@ -5,6 +5,7 @@ import { add } from './router.js';
 import { loadConv, loadMember, isAdminMember } from './common.js';
 import { systemMessage } from '../store.js';
 import { broadcast } from '../realtime.js';
+import { sparkFor, sparkSummaries } from '../spark.js';
 import {
   json, fail, nowSec, randomId, cleanText, LIMITS, rateLimit, uniqueNumber, likePattern,
   chunkList, sniffMime,
@@ -97,6 +98,16 @@ export async function listConversations(env, uid) {
         if (!c.title) c.title = peerMap[c.id].displayName;
       }
     });
+    // 私聊火花：只给「今天或昨天双方都聊过」的会话补完整天数，开销很小
+    const sparkTargets = list
+      .filter((c) => c.kind === 'dm' && c.peer)
+      .map((c) => ({ id: c.id, peerId: c.peer.id }));
+    if (sparkTargets.length) {
+      const sparks = await sparkSummaries(env, sparkTargets, uid).catch(() => ({}));
+      list.forEach((c) => {
+        if (c.kind === 'dm' && sparks[c.id]) c.spark = sparks[c.id];
+      });
+    }
   }
   return list;
 }
@@ -134,6 +145,9 @@ async function convDetail(env, conv, member) {
     const peer = data.members.filter((m) => m.id !== member.user_id)[0] || null;
     data.peer = peer;
     if (peer && !data.title) data.title = peer.displayName;
+    if (peer) {
+      data.spark = await sparkFor(env, conv.id, member.user_id, peer.id).catch(() => null);
+    }
   }
   return data;
 }
@@ -271,6 +285,21 @@ add('GET', '/api/conversations/:id', async ({ env, user, params }) => {
   const member = await loadMember(env, conv.id, user.id);
   if (!member) return fail('你不在该会话中', 403);
   return json({ ok: true, conversation: await convDetail(env, conv, member) });
+});
+
+/** 单聊火花：发完消息 / 收到消息后轻量刷新，不用重拉整个会话详情 */
+add('GET', '/api/conversations/:id/spark', async ({ env, user, params }) => {
+  const conv = await loadConv(env, params.id);
+  if (!conv) return fail('会话不存在', 404);
+  const member = await loadMember(env, conv.id, user.id);
+  if (!member) return fail('你不在该会话中', 403);
+  if (conv.kind !== 'dm') return json({ ok: true, spark: null });
+  const peer = await env.DB.prepare(
+    'SELECT user_id FROM members WHERE conversation_id = ? AND user_id != ? LIMIT 1',
+  ).bind(conv.id, user.id).first();
+  if (!peer) return json({ ok: true, spark: null });
+  const spark = await sparkFor(env, conv.id, user.id, peer.user_id);
+  return json({ ok: true, spark });
 });
 
 add('PATCH', '/api/conversations/:id', async ({ request, env, user, params }) => {

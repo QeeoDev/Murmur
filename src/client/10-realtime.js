@@ -77,12 +77,20 @@
     if (!d || !d.t) return;
     if (d.t === 'msg') {
       if (S.hidden[d.m.id]) return;
+      // 拍一拍是系统消息：即使不在当前会话，也要给被拍的人一个提示
+      var pokeForMe = isPokeToMe(d.m);
+      if (pokeForMe) handlePokeNotice(d.m);
       if (viewingConv(d.m.conversationId)) {
         receiveMessage(d.m);
-      } else {
+      } else if (!pokeForMe) {
+        // 拍我别再走普通新消息通知，避免同一次拍一拍卖弹两条
         notifyMessage(d.m);
       }
       updateConvFromMessage(d.m);
+      if (d.m.kind !== 'system') {
+        var sparkConv = findConv(d.m.conversationId);
+        if (sparkConv && sparkConv.kind === 'dm') refreshSpark(d.m.conversationId, 900);
+      }
     } else if (d.t === 'typing') {
       if (d.u === S.me.id) return;
       S.typing[d.u] = Date.now();
@@ -94,8 +102,17 @@
       S.reads[d.u] = d.seq;
       renderReadState();
     } else if (d.t === 'presence') {
-      S.presence[d.u] = d.on;
+      // 会话级 presence 只能证明「在线」：下线交给好友轮询判断，
+      // 否则用户只是关掉这个会话的 WS 就会被误判为离线。
+      var was = S.friendPresence[d.u];
+      if (d.on) S.friendPresence[d.u] = 1;
+      else if (was === undefined) S.friendPresence[d.u] = 0;
+      var friend = friendById(d.u);
+      if (friend && d.on) friend.online = true;
+      if (d.on && was === 0 && friend) notifyFriendOnline(friend);
       renderHeader();
+      if (S.tab === 'contacts') renderContacts();
+      if (S.tab === 'chats') renderConvs();
     } else if (d.t === 'revoke') {
       applyRevoke(d.id);
     } else if (d.t === 'edit') {

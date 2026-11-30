@@ -1904,7 +1904,12 @@ html[data-theme="dark"] .panel-mask { background: rgba(0, 0, 0, 0.68); }
 .cover-editor .field-hint { margin: 6px 0 4px; }
 .cover-editor .settings-actions { margin-top: 14px; }
 
-.mom { display: flex; gap: 12px; padding: 16px 4px; border-bottom: 1px solid var(--line-soft); animation: mom-in 0.2s ease-out; }
+.mom {
+  display: flex; gap: 12px; padding: 16px 4px; border-bottom: 1px solid var(--line-soft);
+  /* 长列表只渲染视口附近，滑动更稳；新加载的卡片才播放入场动画 */
+  content-visibility: auto; contain-intrinsic-size: auto 320px;
+}
+.mom.is-new { animation: mom-in 0.2s ease-out; }
 @keyframes mom-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .mom-avatar { flex: none; }
 .mom-main { flex: 1; min-width: 0; }
@@ -3464,4 +3469,163 @@ html[data-theme="dark"] {
 @media (max-width: 560px) {
   .status-grid { grid-template-columns: repeat(2, 1fr); }
   .status-emoji-grid { grid-template-columns: repeat(7, 1fr); }
+}
+
+/* ===== 21-touch.css ===== */
+/* --------------------------- 触屏 / 平板补充样式 --------------------------- */
+/* 手机与平板没有鼠标右键，这一片负责把桌面右键菜单的入口补出来，并收口误触 */
+
+/* 每行消息外侧的「更多」按钮：桌面悬停出现，触屏常驻但保持低对比 */
+.msg-more {
+  flex: none; align-self: flex-end; width: 26px; height: 26px;
+  margin: 0 2px 2px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.14s, background 0.14s, color 0.14s;
+}
+.msg-more .ic { width: 16px; height: 16px; }
+.msg:hover .msg-more { opacity: 0.55; }
+.msg-more:hover { opacity: 1; background: var(--hover); color: var(--text); }
+.msg-more:active { background: var(--hover); color: var(--text); }
+
+/* 在线绿点：好友列表 / 会话列表 / 资料卡 */
+.av-wrap { position: relative; display: inline-flex; flex: none; align-items: center; }
+.av-wrap .av { display: flex; }
+.presence-dot {
+  position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--ok);
+  box-shadow: 0 0 0 2px var(--bg-list);
+}
+.profile .av-wrap .presence-dot { box-shadow: 0 0 0 2px var(--panel); }
+.user-card .av-wrap .presence-dot { box-shadow: 0 0 0 2px var(--panel); }
+.profile-bio.is-online { color: var(--ok); font-weight: 600; }
+.user-card-status.is-online { color: var(--ok); font-weight: 600; }
+.chat-sub.is-online span { color: var(--ok); }
+.profile-actions { display: flex; gap: 8px; margin-top: 10px; }
+.profile-actions .btn { flex: 1; }
+
+/* 资料卡动作按钮：手机上允许换行，避免四五个按钮挤成一条 */
+.user-card-actions { flex-wrap: wrap; }
+.user-card-actions .btn { flex: 1 1 96px; }
+
+/* 拍一拍：被拍时聊天区轻晃一下 */
+@keyframes mmPokeShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.chat-pane.poke-shake { animation: mmPokeShake 0.55s ease-in-out; }
+
+/* 菜单在小屏上可能超出高度：允许内部滚动，避免最下面的「撤回」被挤出屏幕 */
+.msg-menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 触屏：去掉双击缩放与长按选词带来的抖动，长按只留应用内菜单 */
+@media (pointer: coarse) {
+  .msg, .msg .bubble, .msg .av, .msg-more, .conv, .result, .discover-row,
+  .mbx-row, .arc-item, .member-cell {
+    touch-action: manipulation;
+  }
+  .msg-more { opacity: 0.5; -webkit-touch-callout: none; }
+  .msg-menu button { height: 38px; }
+  .msg-menu .reaction-row button { width: 34px; height: 34px; }
+}
+
+/* 平板竖屏（761–960）：列表收窄一点，把空间留给聊天区 */
+@media (min-width: 761px) and (max-width: 960px) {
+  :root { --list-w: 240px; }
+  .msg-main { max-width: 82%; }
+  .msg-img { max-width: 280px; }
+}
+
+/* 平板横屏 / 小笔记本：会话信息面板比手机宽一些，避免文字挤成很多行 */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .aside { width: 320px; }
+}
+
+/* 手机横屏：把高度还给消息区，减少顶部/底部占用 */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  .chat-head { height: 48px; }
+  .composer { padding: 4px 10px calc(4px + env(safe-area-inset-bottom)); }
+  .composer-input { max-height: 76px; }
+  /* 横屏高度不够时导轨可以滚动，底部设置/主题不会被裁掉 */
+  .rail { overflow-y: auto; overscroll-behavior: contain; }
+  .rail-tabs { margin-top: 8px; }
+}
+
+/* 刘海屏 / 全面屏：避免内容被状态栏与 Home 指示条压住 */
+.app { padding-top: env(safe-area-inset-top, 0px); }
+@media (max-width: 760px) {
+  .mask { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .mbx-read { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+
+/* ===== 22-spark.css ===== */
+/* ------------------------------- 聊天火花 -------------------------------- */
+/* 私聊连续聊天天数：标题小火苗、会话列表徽标、输入区续火花提示 */
+
+.chat-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-name-row .chat-name { flex: 0 1 auto; min-width: 0; }
+
+.spark-pill {
+  flex: none; height: 20px; padding: 0 8px; border: 0; border-radius: 10px;
+  background: linear-gradient(135deg, #ff9a3d, #ff4d4f);
+  color: #fff; font-size: 11px; font-weight: 700; line-height: 20px;
+  cursor: pointer; white-space: nowrap;
+  box-shadow: 0 2px 8px -3px rgba(255, 77, 79, 0.7);
+  transition: transform 0.14s, filter 0.14s;
+}
+.spark-pill:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.spark-pill[hidden] { display: none; }
+
+.conv-spark {
+  flex: none; align-self: center; margin-left: 6px; padding: 0 5px; height: 17px;
+  border-radius: 9px; background: linear-gradient(135deg, #ff9a3d, #ff4d4f);
+  color: #fff; font-size: 10px; font-weight: 700; line-height: 17px;
+  white-space: nowrap;
+}
+
+/* 输入区上方的续火花提示 */
+.spark-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 8px; padding: 7px 10px; border-radius: 10px;
+  border: 1px solid rgba(255, 122, 89, 0.28);
+  background: linear-gradient(90deg, rgba(255, 154, 61, 0.14), rgba(255, 77, 79, 0.07));
+}
+.spark-bar[hidden] { display: none; }
+.spark-bar-icon { flex: none; font-size: 15px; line-height: 1; }
+.spark-bar-text {
+  flex: 1; min-width: 0; font-size: 12px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.spark-bar-btn { flex: none; }
+
+/* 火花详情弹窗 */
+.spark-card { padding: 6px 2px 2px; text-align: center; }
+.spark-big {
+  font-size: 46px; line-height: 1.15;
+  filter: drop-shadow(0 8px 16px rgba(255, 77, 79, 0.35));
+  animation: sparkPulse 1.8s ease-in-out infinite;
+}
+@keyframes sparkPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.spark-streak { margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--text); }
+.spark-status { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); }
+.spark-rule {
+  margin-top: 14px; padding: 9px 12px; border-radius: 9px;
+  background: var(--bg-soft); color: var(--muted);
+  font-size: 11.5px; line-height: 1.7; text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark-big { animation: none; }
 }

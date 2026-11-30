@@ -329,6 +329,7 @@ add('GET', '/api/mail', async ({ env, user, url }) => {
   const folder = FOLDERS[cleanText(url.searchParams.get('folder'), 12)] ? cleanText(url.searchParams.get('folder'), 12) : 'inbox';
   const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 40, 1), 80);
   const before = parseInt(url.searchParams.get('before'), 10) || 0;
+  const beforeId = cleanText(url.searchParams.get('beforeId'), 40);
   const q = cleanText(url.searchParams.get('q'), 60);
 
   const args = [user.id];
@@ -339,10 +340,16 @@ add('GET', '/api/mail', async ({ env, user, url }) => {
     args.push(like, like, like, like, like);
   }
   if (before) {
-    sql += ' AND received_at < ?';
-    args.push(before);
+    // 同一秒可能收到多封邮件：用 (received_at, id) 做复合游标，避免翻页丢信 / 重复
+    if (beforeId) {
+      sql += ' AND (received_at < ? OR (received_at = ? AND id < ?))';
+      args.push(before, before, beforeId);
+    } else {
+      sql += ' AND received_at < ?';
+      args.push(before);
+    }
   }
-  sql += ` ORDER BY received_at DESC LIMIT ${limit}`;
+  sql += ` ORDER BY received_at DESC, id DESC LIMIT ${limit}`;
   const res = await env.DB.prepare(sql).bind(...args).all();
   const rows = res.results || [];
   return json({ ok: true, mails: rows.map(listItem), hasMore: rows.length >= limit, folder });
@@ -381,6 +388,7 @@ add('GET', '/api/mail/:id', async ({ env, user, params, url }) => {
   const inbound = (row.direction || 'in') === 'in';
   if (inbound && !row.is_read && !keep && !row.deleted_at) {
     await env.DB.prepare('UPDATE mails SET is_read = 1 WHERE id = ?').bind(row.id).run();
+    row.is_read = 1;
     await syncUnread(env, user.id);
   }
 
@@ -659,7 +667,8 @@ add('POST', '/api/mail/send', async ({ request, env, user }) => {
 
   const id = 'o' + randomId(18);
   const snippet = snippetOfText(text) || snippetOfText(html.replace(/<[^>]+>/g, ' '));
-  const draftId = cleanText(body.draftId, 40);
+  // 客户端历史上只传 id；draftId 才是明确语义，两个都接受，避免发完信草稿还在
+  const draftId = cleanText(body.draftId || body.id, 40);
   const stmts = [
     env.DB.prepare(
       `INSERT INTO mails (id, user_id, from_name, from_addr, to_addr, subject, snippet, body_text,

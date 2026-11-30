@@ -42,17 +42,6 @@ async function hydrate(env, rows, meId) {
     ).bind(...ids).all().catch(() => ({ results: [] })),
   ]);
 
-  const authorIds = [];
-  list.forEach((r) => { if (authorIds.indexOf(r.user_id) < 0) authorIds.push(r.user_id); });
-  const authors = {};
-  for (const part of chunkList(authorIds, 90)) {
-    const authorMarks = part.map(() => '?').join(',');
-    const authorRes = await env.DB.prepare(
-      `SELECT id, display_name, username, avatar_hue, avatar_key, number FROM users WHERE id IN (${authorMarks})`,
-    ).bind(...part).all().catch(() => ({ results: [] }));
-    (authorRes.results || []).forEach((u) => { authors[u.id] = u; });
-  }
-
   const mediaIds = [];
   list.forEach((r) => parseIds(r.media_ids).forEach((id) => {
     if (mediaIds.indexOf(id) < 0) mediaIds.push(id);
@@ -70,10 +59,19 @@ async function hydrate(env, rows, meId) {
   (likeRes.results || []).forEach((r) => {
     (likes[r.moment_id] = likes[r.moment_id] || []).push(r.user_id);
   });
+
+  // 先把评论整理出来，replyToName 等所有涉及到的用户都查完再回填，
+  // 否则「回复一个还没在结果里出现的人」会显示成空名字
   const comments = {};
-  const userNameMap = {};
+  const nameIds = [];
+  function wantName(id) {
+    const uid = String(id || '');
+    if (uid && nameIds.indexOf(uid) < 0) nameIds.push(uid);
+  }
+  list.forEach((r) => wantName(r.user_id));
   (commentRes.results || []).forEach((r) => {
-    userNameMap[r.user_id] = r.display_name || r.username || '用户';
+    wantName(r.user_id);
+    wantName(r.reply_to);
     (comments[r.moment_id] = comments[r.moment_id] || []).push({
       id: r.id,
       userId: r.user_id,
@@ -82,28 +80,32 @@ async function hydrate(env, rows, meId) {
       avatar: r.avatar_key ? '/api/avatar/' + r.user_id : '',
       body: r.body,
       replyTo: r.reply_to || '',
-      replyToName: r.reply_to ? (userNameMap[r.reply_to] || '') : '',
+      replyToName: '',
       createdAt: r.created_at,
     });
   });
+  Object.keys(likes).forEach((mid) => likes[mid].forEach(wantName));
 
-  // 点赞的人也要有名字（只点赞不评论的人不在评论结果里）
-  const likeUserIds = [];
-  Object.keys(likes).forEach((mid) => likes[mid].forEach((uid) => {
-    if (!userNameMap[uid] && likeUserIds.indexOf(uid) < 0) likeUserIds.push(uid);
-  }));
-  for (const part of chunkList(likeUserIds, 90)) {
-    const likeMarks = part.map(() => '?').join(',');
-    const likeUsers = await env.DB.prepare(
-      `SELECT id, display_name, username FROM users WHERE id IN (${likeMarks})`,
+  const userNameMap = {};
+  const userRows = {};
+  for (const part of chunkList(nameIds, 90)) {
+    const nameMarks = part.map(() => '?').join(',');
+    const nameRes = await env.DB.prepare(
+      `SELECT id, display_name, username, number, avatar_hue, avatar_key FROM users WHERE id IN (${nameMarks})`,
     ).bind(...part).all().catch(() => ({ results: [] }));
-    (likeUsers.results || []).forEach((u) => {
+    (nameRes.results || []).forEach((u) => {
+      userRows[u.id] = u;
       userNameMap[u.id] = u.display_name || u.username || '用户';
     });
   }
+  Object.keys(comments).forEach((mid) => {
+    comments[mid].forEach((c) => {
+      if (c.replyTo) c.replyToName = userNameMap[c.replyTo] || c.name || '';
+    });
+  });
 
   return list.map((r) => {
-    const author = authors[r.user_id] || {};
+    const author = userRows[r.user_id] || {};
     const ids2 = parseIds(r.media_ids);
     const likeUsers = likes[r.id] || [];
     return {
@@ -132,6 +134,7 @@ async function hydrate(env, rows, meId) {
 add('GET', '/api/moments', async ({ env, user, url }) => {
   const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 20, 1), 40);
   const before = parseInt(url.searchParams.get('before'), 10) || 0;
+  const beforeId = cleanText(url.searchParams.get('beforeId'), 40);
 
   const args = [user.id, user.id];
   let sql = `SELECT m.* FROM moments m
@@ -139,10 +142,16 @@ add('GET', '/api/moments', async ({ env, user, url }) => {
       SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = m.user_id
     ))`;
   if (before) {
-    sql += ' AND m.created_at < ?';
-    args.push(before);
+    // 同一秒可能发多条：复合游标避免翻页重复 / 漏动态
+    if (beforeId) {
+      sql += ' AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))';
+      args.push(before, before, beforeId);
+    } else {
+      sql += ' AND m.created_at < ?';
+      args.push(before);
+    }
   }
-  sql += ` ORDER BY m.created_at DESC LIMIT ${limit}`;
+  sql += ` ORDER BY m.created_at DESC, m.id DESC LIMIT ${limit}`;
   const res = await env.DB.prepare(sql).bind(...args).all();
   const items = await hydrate(env, res.results || [], user.id);
   return json({
@@ -227,7 +236,9 @@ add('POST', '/api/moments/:id/like', async ({ env, user, params }) => {
     ).bind(row.id, user.id, nowSec()).run();
     liked = true;
   }
-  return json({ ok: true, liked });
+  // 直接返回这条动态的最新状态，客户端不用再拉整页列表
+  const items = await hydrate(env, [row], user.id);
+  return json({ ok: true, liked, moment: items[0] || null });
 });
 
 add('POST', '/api/moments/:id/comments', async ({ request, env, user, params }) => {
@@ -248,17 +259,20 @@ add('POST', '/api/moments/:id/comments', async ({ request, env, user, params }) 
   await env.DB.prepare(
     'INSERT INTO moment_comments (id, moment_id, user_id, body, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   ).bind(id, row.id, user.id, text, replyTo, nowSec()).run();
-  return json({ ok: true });
+  const items = await hydrate(env, [row], user.id);
+  return json({ ok: true, moment: items[0] || null });
 });
 
 add('DELETE', '/api/moments/comments/:id', async ({ env, user, params }) => {
   const row = await env.DB.prepare('SELECT * FROM moment_comments WHERE id = ?').bind(params.id).first();
   if (!row) return fail('评论不存在', 404);
-  const moment = await env.DB.prepare('SELECT user_id FROM moments WHERE id = ?').bind(row.moment_id).first();
+  const moment = await env.DB.prepare('SELECT * FROM moments WHERE id = ?').bind(row.moment_id).first();
   const canDelete = row.user_id === user.id || (moment && moment.user_id === user.id);
   if (!canDelete) return fail('不能删除别人的评论', 403);
   await env.DB.prepare('DELETE FROM moment_comments WHERE id = ?').bind(row.id).run();
-  return json({ ok: true });
+  if (!moment) return json({ ok: true, moment: null });
+  const items = await hydrate(env, [moment], user.id);
+  return json({ ok: true, moment: items[0] || null });
 });
 
 /** 朋友圈图片上传：media 表里用 conversation_id = 'moment' 标记 */

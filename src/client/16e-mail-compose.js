@@ -94,9 +94,14 @@
       replyToId: '',
       files: [],
       dirty: false,
+      rev: 0,
       saving: false,
+      savePromise: null,
+      savePending: false,
       saveTimer: 0,
       sending: false,
+      sendQueued: false,
+      discardQueued: false,
       editor: null
     };
     mailCompose = st;
@@ -597,6 +602,7 @@
   function mailComposeTouch(st) {
     if (!st || st.sending) return;
     st.dirty = true;
+    st.rev = (st.rev || 0) + 1;
     clearTimeout(st.saveTimer);
     st.saveTimer = setTimeout(function () { mailComposeSave(st, true); }, 900);
   }
@@ -615,6 +621,7 @@
     var text = st.editor ? (st.editor.innerText || '') : '';
     return {
       id: st.id || '',
+      draftId: st.id || '',
       from: st.from,
       to: st.to,
       cc: st.cc,
@@ -636,26 +643,51 @@
   }
 
   function mailComposeSave(st, silent) {
-    if (!st || st.sending || st.saving) return Promise.resolve();
+    if (!st || st.sending) return Promise.resolve();
     clearTimeout(st.saveTimer);
     var payload = mailComposePayload(st);
     if (mailComposeEmpty(payload)) return Promise.resolve();
+    // 上一笔保存还没回来：记一下，等它完成后把最新内容再存一次
+    if (st.saving) {
+      st.savePending = true;
+      return st.savePromise || Promise.resolve();
+    }
+    var rev = st.rev || 0;
     st.saving = true;
-    return api('/api/mail/drafts', { method: 'POST', body: payload }).then(function (d) {
+    st.savePromise = api('/api/mail/drafts', { method: 'POST', body: payload }).then(function (d) {
       st.saving = false;
+      st.savePromise = null;
       if (d.id) st.id = d.id;
-      st.dirty = false;
+      // 保存期间又改过内容就保持 dirty，下面会自动补存一次
+      if (rev === (st.rev || 0)) st.dirty = false;
       if (!silent) toast('草稿已保存');
+      if (st.savePending || (st.dirty && rev !== (st.rev || 0))) {
+        st.savePending = false;
+        return mailComposeSave(st, true);
+      }
       return d;
     }).catch(function (e) {
       st.saving = false;
+      st.savePromise = null;
       if (!silent) toast(e.message, true);
     });
+    return st.savePromise;
   }
 
   function mailComposeSend(st) {
     if (!st || st.sending) return;
     if (!st.ready) { toast('内容还在加载，稍等一下', true); return; }
+    // 草稿自动保存还在飞行中：先等它落库，否则发完信草稿可能又被写回来
+    if (st.saving) {
+      if (!st.sendQueued) {
+        st.sendQueued = true;
+        (st.savePromise || Promise.resolve()).then(function () {
+          st.sendQueued = false;
+          mailComposeSend(st);
+        });
+      }
+      return;
+    }
     var payload = mailComposePayload(st);
     if (!payload.to.length) { toast('请先填写收件人', true); st.toField.focus(); return; }
     if (!String(payload.text || '').trim() && payload.html.replace(/<[^>]+>/g, '').trim() === '') {
@@ -686,6 +718,16 @@
   function mailComposeDiscard(st) {
     if (!st) return;
     clearTimeout(st.saveTimer);
+    if (st.saving) {
+      if (!st.discardQueued) {
+        st.discardQueued = true;
+        (st.savePromise || Promise.resolve()).then(function () {
+          st.discardQueued = false;
+          mailComposeDiscard(st);
+        });
+      }
+      return;
+    }
     if (!st.id) { go('/mail'); return; }
     uiConfirm({ message: '丢弃这封草稿？丢弃后无法恢复。', okText: '丢弃' }).then(function (ok) {
       if (!ok) return;

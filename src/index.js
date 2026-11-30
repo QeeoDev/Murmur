@@ -89,6 +89,10 @@ async function cleanup(env) {
   )
     .bind(now - 7 * 86400)
     .run();
+  // 火花记录只需要保留一年左右，旧日期及时清掉，避免无限增长
+  await env.DB.prepare(
+    "DELETE FROM chat_days WHERE day < date('now', '+8 hours', '-400 days')",
+  ).run().catch(() => {});
   await env.DB.prepare('DELETE FROM admin_events WHERE created_at < ?')
     .bind(now - 365 * 86400)
     .run()

@@ -112,14 +112,21 @@
     }
     api('/api/users/' + uid).then(function (d) {
       var u = d.user;
+      var online = u.online === true || S.friendPresence[u.id] === 1 ||
+        Math.floor(Date.now() / 1000) - (u.lastSeenAt || 0) < 120;
       var body = ce('div', 'user-card');
       var head = ce('div', 'user-card-head');
-      head.appendChild(userAvatar(u, 72, 'lg'));
+      head.appendChild(presenceAvatar({
+        displayName: u.displayName,
+        avatarHue: u.avatarHue,
+        avatar: u.avatar || '',
+        online: online
+      }, 72, 'lg'));
       var info = ce('div', 'user-card-info');
       info.appendChild(ce('div', 'user-card-name', u.displayName));
       info.appendChild(ce('div', 'user-card-id', 'ID ' + (u.number || '—') + ' · @' + u.username));
-      var online = Math.floor(Date.now() / 1000) - (u.lastSeenAt || 0) < 120;
-      info.appendChild(ce('div', 'user-card-status', online ? '在线' : fmtLastSeen(u.lastSeenAt)));
+      info.appendChild(ce('div', 'user-card-status' + (online ? ' is-online' : ''),
+        online ? '在线' : fmtLastSeen(u.lastSeenAt)));
       var userStatus = statusLabel(u);
       if (userStatus) info.appendChild(ce('div', 'user-card-statusline', userStatus));
       head.appendChild(info);

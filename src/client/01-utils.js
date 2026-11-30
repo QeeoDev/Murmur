@@ -28,6 +28,17 @@
     try { return new URLSearchParams(location.search).get('standalone') === '1'; } catch (e) { return false; }
   }
 
+  /** 纯触屏设备：没有鼠标/触控板。用于「Enter 换行而不是发送」等移动端习惯 */
+  function isTouchOnly() {
+    try {
+      return !!(window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches &&
+        !window.matchMedia('(any-pointer: fine)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
   /**
    * 触屏长按：按住不动够久就回调（带上按下时的坐标），
    * 中途移动超过 8px 或提前松手则取消；长按已经触发时吞掉随后的点击，
@@ -53,6 +64,8 @@
         timer = 0;
         if (!start) return;
         fired = true;
+        // 标记长按时间：紧随其后的合成 click 会被统一拦截（见 bindEvents）
+        S.longPressAt = Date.now();
         handler(pt, e.target);
       }, delay || 520);
     }, { passive: true });
@@ -156,6 +169,14 @@
     return avatarEl(u.displayName || u.username || '?', u.avatarHue, size, extra, u.avatar || '');
   }
 
+  /** 带在线绿点的头像：好友列表 / 会话列表共用 */
+  function presenceAvatar(u, size, extra) {
+    var wrap = ce('span', 'av-wrap');
+    wrap.appendChild(userAvatar(u, size, extra));
+    if (u && u.online) wrap.appendChild(ce('i', 'presence-dot'));
+    return wrap;
+  }
+
   function openCropModal(file, onDone, uploadUrl) {
     var objectUrl = URL.createObjectURL(file);
     var view = ce('div', 'crop-view');
@@ -179,9 +200,13 @@
     body.appendChild(zoomRow);
 
     var state = { nw: 0, nh: 0, base: 1, zoom: 1, width: 0, height: 0, left: 0, top: 0 };
-    var VIEW = 300;
+    // 裁剪框在窄屏会缩到 240px：尺寸必须按实际显示大小算，否则手机上裁剪位置会错
+    function viewSize() {
+      return view.clientWidth || 300;
+    }
 
     function apply() {
+      var VIEW = viewSize();
       var scale = state.base * state.zoom;
       state.width = state.nw * scale;
       state.height = state.nh * scale;
@@ -198,6 +223,7 @@
     }
 
     img.addEventListener('load', function () {
+      var VIEW = viewSize();
       state.nw = img.naturalWidth || 1;
       state.nh = img.naturalHeight || 1;
       state.base = Math.max(VIEW / state.nw, VIEW / state.nh);
@@ -235,6 +261,7 @@
 
     zoom.addEventListener('input', function () {
       if (!state.nw) return;
+      var VIEW = viewSize();
       var next = parseFloat(zoom.value) || 1;
       var oldScale = state.base * state.zoom;
       var cx = (VIEW / 2 - state.left) / oldScale;
@@ -258,6 +285,7 @@
           primary: true,
           onClick: function (btn) {
             if (!state.nw) return;
+            var VIEW = viewSize();
             var scale = state.base * state.zoom;
             var sx = -state.left / scale;
             var sy = -state.top / scale;

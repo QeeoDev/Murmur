@@ -28,6 +28,9 @@
     S.msgCache = {};
     S.detailCache = {};
     S.cacheOrder = [];
+    S.friendPresence = {};
+    S.friendPresenceReady = false;
+    S.chatPushed = false;
     S.discover = { list: [], groups: [], q: '', loading: false, seen: [] };
     S.tab = 'chats';
     stopRealtime();

@@ -82,6 +82,19 @@ export async function ensureSchema(env) {
         await env.DB.prepare("ALTER TABLE notes ADD COLUMN summary TEXT NOT NULL DEFAULT ''").run();
       }
     }
+    // 好友火花：老库也要能建起来（不依赖重新执行 schema.sql）
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS chat_days (
+         conversation_id TEXT NOT NULL,
+         user_id TEXT NOT NULL,
+         day TEXT NOT NULL,
+         created_at INTEGER NOT NULL,
+         PRIMARY KEY (conversation_id, user_id, day)
+       )`,
+    ).run();
+    await env.DB.prepare(
+      'CREATE INDEX IF NOT EXISTS idx_chat_days_conv ON chat_days(conversation_id, day)',
+    ).run();
     schemaReady = true;
   } catch (e) {
     console.error('[schema] ensure failed', e && e.message);
